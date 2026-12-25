@@ -97,12 +97,18 @@
     }
   }
   function say(t) { if (t !== hint) { hint = t; const h = $('hint'); h.textContent = t; h.classList.toggle('show', !!t); } }
+  // Dead ends (test/traps.js looks for them): say so, whichever cat is being played.
+  const trapped = () => { for (const [c, r, t] of (s.lv.traps || [])) for (const q of s.w.cats) if (q && !q.echo && (q.st === 'ground' || q.st === 'sit') && Math.floor(q.x) === c && rowOf(q.y + 0.1) === r) return `${NAME[q.id]} ${t}`; return ''; };
+  let calmT = 0, seenAt = new Set(); // seconds since anything new happened in here
+  function progress(w) { calmT += 1 / 60; for (const e of w.ev) if (['yarn', 'topple', 'exit', 'smash', 'parry', 'sniff'].includes(e.k)) calmT = 0; const c = w.cats[s.active], k = c.id + ',' + Math.floor(c.x) + ',' + rowOf(c.y + 0.1); if (c.st === 'ground' && !seenAt.has(k)) { seenAt.add(k); calmT = 0; } }
+  const nudge = () => calmT > 40 && calmT % 40 < 8 && !(special && special.kind === 'custom') ? 'Stuck? Pause and tap Show me how. You keep your place' : '';
   function advise() {
     const w = s.w, lv = s.lv, c = w.cats[s.active], other = NAME[1 - s.active], r = rowOf(c.y + 0.1);
     if (w.lost && over > 20 && special && special.steady) return say('No globe tonight. From the top');
-    if (w.lost && over > 20) return say({ fall: 'Too far, even for a cat.', pit: 'Gone into the snow.', spikes: 'Icicles.', jaws: 'Crunch.', guard: 'He was quicker. Swat as the sword flashes.', paw: 'The paw came down.' }[w.lost] + (falls > 3 && falls % 2 === 0 && !(special && special.kind === 'custom') ? ' Rewind, or pause to be shown a way through' : ' Hold the globe to rewind'));
+    if (w.lost && over > 20) return say({ fall: 'Too far, even for a cat.', pit: 'Gone into the snow.', spikes: 'Icicles.', jaws: 'Crunch.', guard: 'He was quicker. Swat as the sword flashes.', paw: 'The paw came down.' }[w.lost] + (falls > 3 && falls % 2 === 0 && !(special && special.kind === 'custom') ? ' Rewind, or pause and tap Show me how' : ' Hold the globe to rewind'));
     if (w.lost) return say('');
     if (rewinding) return say(scrub !== null ? 'Drag through time. Let go to step back in' : 'Let go to step back in');
+    if (!frozen && trapped()) return say(trapped()); if (!w.boss && !frozen && nudge()) return say(nudge());
     if (w.boss) { const b = w.boss; return say(b.st === 'sniff' ? ['He stops. He sniffs.', 'He sniffs again. His eyes are rounder.', 'He leans in, very slowly.'][b.sniffs - 1] : b.st === 'huff' ? 'He cannot quite see you down there. Climb closer' : b.sniffs ? 'Climb a little closer to him, then sit again (▼)' : b.anger ? 'Fighting makes him bigger. What do cats do instead?' : b.slams > 5 ? 'He was only ever sat with. Hold ▼ to sit, and stay' : b.slams > 2 ? 'Scratched in the glass: he was never fought off' : 'The Yule Cat. He is wearing the Golden Poop'); }
     if (lv.coach) {
       const la = s.tracks[0], ma = s.tracks[1], real = (tr, n = 60) => tr.length > w.t + n && tr[w.t + n] && !tr[w.t + n].idle, plate = lv.coach === 'plate';
@@ -115,7 +121,7 @@
     }
     if (frozen && w.t > 0) return say(s.canSwap() ? `Time is waiting. Move, or swap to ${other}` : 'Time is waiting for you to move');
     if (w.cats[s.active].st === 'out') return say('');
-    let t = ''; for (const [mx, txt, row] of lv.hints) if ((row === undefined || row === r) && c.x >= mx) t = txt; if (special && special.say && !t) t = w.t < 420 ? special.say : ''; say(t);
+    let t = ''; for (const [mx, txt, row, who] of lv.hints) if ((row === undefined || row === r) && (who === undefined || who === c.id) && c.x >= mx) t = txt; if (special && special.say && !t) t = w.t < 420 ? special.say : ''; say(t);
   }
 
   // ---------------------------------------------------------------- the loop
@@ -129,7 +135,7 @@
     if (rewinding) { held++; if (scrub !== null) s.rewindTo(scrub); if (s.w.t > 0) { if (held % 2 === 0) { trail.push(s.w.cats.map(c => c && { ...c })); if (trail.length > 7) trail.shift(); } if (scrub === null) s.rewindTo(s.w.t - 3 * (held > 70 ? 3 : held > 30 ? 2 : 1)); } advise(); return; }
     const b = bits() | pend; if (frozen) { if (!b) return advise(); frozen = false; } pend = 0;
     if (s.w.lost) { over++; if (special && special.steady && over > 70) return again(); if (over < 40) { s.tick(0); events(s.w); } return advise(); }
-    s.tick(b); events(s.w); advise();
+    s.tick(b); events(s.w); progress(s.w); advise();
     if (s.w.won && !ending) { ending = 1; over = 0; }
     if (ending && ++ending === 46) !special && room === 11 ? finale() : cleared();
   }
@@ -144,11 +150,13 @@
     if (demo.back !== null) { if (w.t > demo.back) { s.rewindTo(Math.max(demo.back, w.t - 9)); return; } demo.back = null; rewinding = false; trail = []; Sound.reverse(false); }
     while (demo.i < q.length && !(typeof q[demo.i][0] === 'number')) { const e = q[demo.i++]; if (e === 's') { s.swap(); face(); Sound.meow(s.active); const c = s.w.cats[s.active]; ring(c.x, c.y - 0.4); } else if (e[0] === 'a') s.active = e[1]; else { demo.back = e[1]; rewinding = true; Sound.reverse(true); Sound.fx('rewind'); $('globe').classList.add('on'); return; } }
     $('globe').classList.remove('on');
-    if (demo.i >= q.length) { if (++demo.done > 60) again(); return; }
+    if (demo.i >= q.length) { if (++demo.done > 60) handBack(); return; }
     const e = q[demo.i]; const eb = s.lv.flipped ? Sim.mirrorBits(e[0]) : e[0]; paint(eb); s.tick(eb); events(s.w); if (++demo.n >= e[1]) { demo.n = 0; demo.i++; }
   }
   const again = plain => play(room, plain, special);
-  function show_me() { const f = falls; again(true); falls = f; demo = { q: DEMOS[room], i: 0, n: 0, back: null, done: 0 }; document.body.classList.add('demo'); }
+  // Watching costs nothing: the room is put back exactly as it was.
+  function handBack() { const k = demo && demo.keep; if (!k) return again(); again(); s = k.s; spent = k.spent; rec = k.rec; falls = k.falls; sawPlate = k.sawPlate; seenAt = k.seenAt; frozen = s.w.t > 0; over = 0; still_ = [0, 0]; face(); hint = null; advise(); }
+  function show_me() { const f = falls, keep = s.w.t && !s.w.won ? { s, spent, rec, falls, sawPlate, seenAt } : null; again(true); falls = f; demo = { keep, q: DEMOS[room], i: 0, n: 0, back: null, done: 0 }; document.body.classList.add('demo'); }
   let last = 0, acc = 0;
   function frame(now) { requestAnimationFrame(frame); acc = Math.min(0.1, acc + (now - last) / 1000 || 0); last = now; while (acc >= 1 / 60) { acc -= 1 / 60; tick(); } draw(); }
 
@@ -234,7 +242,7 @@
     if ($('b2')) { let sure = 0; on('b2', () => { if (!sure++) { $('b2').textContent = 'Tap again to erase everything'; return; } Object.assign(save, { clock: HOUR, open: 0, yarn: [], best: [], extra: 0, seen: 0, hats: [0, 0] }); ghosts = {}; try { localStorage.removeItem(GK); } catch (e) { /* fine */ } dress(); store(); title(); }); }
   }
   function play(i, plain, sp = null) {
-    if (i !== room || sp !== special) falls = 0; special = sp; rec = []; const lv = sp ? sp.lv : LEVELS[i]; demo = null; scrub = null; stale = false; close = 0; still_ = [0, 0]; document.body.classList.remove('demo'); $('globe').classList.remove('on'); room = i; s = new Session(lv, !plain && save.gentle); spent = 0; over = 0; ending = 0; frozen = false; rewinding = false; sawPlate = false; paused = false; pend = 0; parts = []; trail = []; touch.clear(); scarves = [new Art.Scarf(), new Art.Scarf()]; show('play', ''); $('num').textContent = sp ? '' : NUM[i] || ''; $('rname').textContent = sp ? sp.name : lv.valley && lv.valley.toLowerCase() !== lv.name.toLowerCase() ? lv.valley + ': ' + lv.name : lv.name;
+    if (i !== room || sp !== special) falls = 0; special = sp; rec = []; const lv = sp ? sp.lv : LEVELS[i]; demo = null; scrub = null; stale = false; close = 0; still_ = [0, 0]; document.body.classList.remove('demo'); $('globe').classList.remove('on'); room = i; s = new Session(lv, !plain && save.gentle); spent = 0; over = 0; ending = 0; frozen = false; rewinding = false; sawPlate = false; calmT = 0; seenAt = new Set(); paused = false; pend = 0; parts = []; trail = []; touch.clear(); scarves = [new Art.Scarf(), new Art.Scarf()]; show('play', ''); $('num').textContent = sp ? '' : NUM[i] || ''; $('rname').textContent = sp ? sp.name : lv.valley && lv.valley.toLowerCase() !== lv.name.toLowerCase() ? lv.valley + ': ' + lv.name : lv.name;
     document.documentElement.style.setProperty('--ink', Art.act(skin()).ink); document.documentElement.style.setProperty('--wall', Art.act(skin()).wall); face(); paint(); layout(); hint = null; advise(); Sound.play(skin() > 12 ? 4 : i === 11 ? 3 : Math.floor(i / 4) % 3); Sound.reverse(false); Sound.meow(s.active);
   }
   function cleared() {
@@ -282,7 +290,7 @@
     let p = null; try { p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean); } catch (e) { /* not allowed here */ }
     if (!p) { if (padOn) { padOn = false; was = 0; touch.delete('pad'); paint(); } return; } padOn = true;
     const b = i => p.buttons[i] && p.buttons[i].pressed, ax = p.axes[0] || 0, ay = p.axes[1] || 0, now = (b(14) || ax < -0.45 ? 1 : 0) | (b(15) || ax > 0.45 ? 2 : 0) | (b(13) || ay > 0.6 ? 8 : 0) | (b(12) || b(0) ? 4 : 0) | (b(2) || b(1) ? 16 : 0) | (b(3) ? 32 : 0) | (b(4) || b(5) || b(6) || b(7) ? 64 : 0) | (b(9) ? 128 : 0), hit = now & ~was, off = was & ~now; if (hit) byKey = true; was = now;
-    if (mode === 'play' && !paused) { if (demo) { if (hit & 4) again(); return; } if ((now & 31) !== (touch.get('pad') || 0)) { pend |= hit & 31; touch.set('pad', now & 31); paint(); } if (hit & 32) swap(); if (hit & 64) globe(true); if (off & 64) globe(false); if (hit & 128) pause(); return; }
+    if (mode === 'play' && !paused) { if (demo) { if (hit & 4) handBack(); return; } if ((now & 31) !== (touch.get('pad') || 0)) { pend |= hit & 31; touch.set('pad', now & 31); paint(); } if (hit & 32) swap(); if (hit & 64) globe(true); if (off & 64) globe(false); if (hit & 128) pause(); return; }
     touch.delete('pad'); if (!hit) return; if (paused && hit & 128) return resume();
     const all = [...$('panel').querySelectorAll('button:not(:disabled)')], i = all.indexOf(document.activeElement); if (hit & 4) (i < 0 ? $('panel').querySelector('.go') || all[0] : all[i])?.click(); else if (hit & 11 && all.length) all[(i + (hit & 1 ? -1 : 1) + all.length) % all.length].focus();
   }
@@ -291,7 +299,7 @@
   $('menu').addEventListener('click', () => paused ? resume() : mode === 'play' && pause());
   setInterval(() => { if (mode === 'play') { $('time').textContent = special ? Math.floor(spent / 60) + ':' + String(Math.floor(spent % 60)).padStart(2, '0') : mmss(save.clock); $('mini').style.transform = `rotate(${-(save.clock / HOUR) * 360}deg)`; } }, 250); setInterval(store, 5000);
 
-  $('stop').addEventListener('click', () => again());
+  $('stop').addEventListener('click', handBack);
   if (save.mute) { save.music = save.fx = 0; save.mute = false; } Sound.levels(save.music, save.fx); layout(); Art.load().then(() => { dress(); title(); requestAnimationFrame(frame); $('boot').remove(); });
   self.__game = { play, map, get s() { return s; }, get mode() { return mode; }, get special() { return special; }, get ghosts() { return ghosts; }, toys, dress, photo, again, save, cleared, finale, globe, swap, pause, title, story, show_me, postcard, cut: (g, ...a) => cut(g, Art.img.pair, ...a) }; // for tests
   if (self === top && 'serviceWorker' in navigator && !/claude/.test(location.hostname)) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.append(l); navigator.serviceWorker.register('sw.js').catch(() => {}); }

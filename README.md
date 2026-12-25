@@ -47,4 +47,5 @@ Game controllers work too: stick or d-pad, A leap, X paw, Y swap, shoulder butto
 
     node test/bots.js        # a bot finishes every room, in normal and gentle mode (--write updates js/demos.js)
     node test/sim.test.js    # random play never breaks the world; rewinding is exact; every room also works mirrored; room codes round-trip
+    node test/traps.js      # finds places a cat can get into but never out of
     node test/browser.js     # real touches in a real browser (needs Playwright and the server above)
