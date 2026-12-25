@@ -32,3 +32,9 @@ const C = require('../js/code.js'); { const kinds = 'LMdykjJbsupqrPQRxyz', tiles
     const c = C.encode(d); assert.deepStrictEqual(C.decode('try this: ' + c + ' !'), d); const bad = c.slice(0, 9) + String.fromCharCode(33 + Math.floor(rnd() * 90)) + c.slice(10), q = C.decode(bad); if (!q) refused++; else assert(q.g.length === 50);
     if (k < 60 && !C.problem(d)) { const s = new S.Session(C.level(d)); for (let n = 0; n < 900 && !s.w.won && !s.w.lost; n++) s.tick(Math.floor(rnd() * 32) & (n % 7 ? 27 : 31)); } }
   for (const junk of ['', 'STROUD-', 'STROUD-zz-', '<script>', 'STROUD-0-dAdA', 'STROUD-1-LALB', 'STROUD-' + 'z'.repeat(31) + '-dA']) assert.strictEqual(C.decode(junk), null, junk); console.log('room codes survive the round trip, and junk is refused (' + refused + ' of 3000 damaged codes)'); }
+// room VIII: either cat can fall into the shaft, and the other one can always get her out and finish
+{ const { Bot } = require('./bots.js'); for (const low of [0, 1]) for (const gentle of [0, 1]) {
+  const b = new Bot(7, gentle); b.lead(low); b.to(3.4).until(8, c => S.rowOf(c.y) === 3 && c.st === 'ground').tick(0, 60); assert(b.w.plates[0].jam && !b.w.gates[1].perma); b.to(3.6); assert(b.c.x < 4.3, 'gate holds'); b.swap();
+  b.leapOver(2.7).run(8).drop(2).tick(0); b.until(0, () => b.w.guards[0].face === 1); b.duel(); assert(b.w.gates[1].perma); b.drop(1); if (low) b.to(6.5).swap(); else b.to(7); b.to(8.5); b.tick(4).until(0, c => S.rowOf(c.y) === 4 && c.st === 'ground');
+  const home = () => b.to(9.3).to(7.7).aim(1, c => c.x < 5.7).aim(1, c => c.x < 3.4).to(1.5).door(); home(); if (S.rowOf(b.c.y) === 3) b.to(6).drop(2); if (!b.w.won) home(); assert(b.w.won); }
+console.log('room VIII: whichever cat falls down the shaft, the other can rescue her'); }

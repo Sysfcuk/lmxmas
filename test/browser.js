@@ -22,7 +22,7 @@ const { chromium } = require('playwright'), assert = require('assert'), dir = pr
   await p.evaluate(() => { __game.play(3); __game.show_me(); }); await p.waitForFunction(() => __game.s.w.cats[0].st === 'air'); await p.locator('#stop').tap(); assert((await cat()).t < 20, 'my turn');
   // watching a walkthrough keeps your place, and a trapped cat is pointed out even while playing the other one
   await p.evaluate(() => { __game.play(7); const s = __game.s; for (let i = 0; i < 40; i++) s.tick(2); }); const place = await cat(); await p.evaluate(() => { __game.pause(); __game.show_me(); }); await p.waitForTimeout(400); await p.locator('#stop').tap(); const kept = await cat(); assert(kept.x === place.x || Math.abs(kept.t - place.t) < 40 && kept.t >= place.t, 'kept ' + JSON.stringify([place, kept])); assert.strictEqual(await p.evaluate(() => __game.s.lv.name), 'What falls down');
-  await p.evaluate(() => { __game.play(7); const w = __game.s.w; w.grid[13] = ' '; Object.assign(w.cats[1], { x: 3.5, y: Sim.fy(3) }); }); await p.waitForFunction(() => /^Moon cannot get out/.test(document.getElementById('hint').textContent), null, { timeout: 3000 }); await shot(p, 'trapped');
+  await p.evaluate(() => { __game.play(7); const w = __game.s.w; w.grid[13] = ' '; Object.assign(w.cats[1], { x: 3.5, y: Sim.fy(3) }); }); await p.waitForFunction(() => /^Moon is shut in. Bring Luna/.test(document.getElementById('hint').textContent), null, { timeout: 3000 }); await shot(p, 'trapped');
   // swap
   await p.evaluate(() => __game.play(2)); await p.locator('#swap').tap(); assert.strictEqual((await cat()).a, 1, 'swapped to Moon');
   // build a room, finish it, get a code, and open that code as somebody else would

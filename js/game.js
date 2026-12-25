@@ -98,7 +98,7 @@
   }
   function say(t) { if (t !== hint) { hint = t; const h = $('hint'); h.textContent = t; h.classList.toggle('show', !!t); } }
   // Dead ends (test/traps.js looks for them): say so, whichever cat is being played.
-  const trapped = () => { for (const [c, r, t] of (s.lv.traps || [])) for (const q of s.w.cats) if (q && !q.echo && (q.st === 'ground' || q.st === 'sit') && Math.floor(q.x) === c && rowOf(q.y + 0.1) === r) return `${NAME[q.id]} ${t}`; return ''; };
+  const trapped = () => { for (const [c, r, t, gate, help] of (s.lv.traps || [])) for (const q of s.w.cats) if (q && !s.w.gates.some(g => g.id === gate && g.h > 0.5) && !q.echo && (q.st === 'ground' || q.st === 'sit') && Math.floor(q.x) === c && rowOf(q.y + 0.1) === r) { const o = s.w.cats[1 - q.id], both = !o || o.st === 'out' || (Math.floor(o.x) === c && rowOf(o.y + 0.1) === r); return `${NAME[q.id]} ${both || !help ? t : help.replace('the other cat', NAME[1 - q.id])}`; } return ''; };
   let calmT = 0, seenAt = new Set(); // seconds since anything new happened in here
   function progress(w) { calmT += 1 / 60; for (const e of w.ev) if (['yarn', 'topple', 'exit', 'smash', 'parry', 'sniff'].includes(e.k)) calmT = 0; const c = w.cats[s.active], k = c.id + ',' + Math.floor(c.x) + ',' + rowOf(c.y + 0.1); if (c.st === 'ground' && !seenAt.has(k)) { seenAt.add(k); calmT = 0; } }
   const nudge = () => calmT > 40 && calmT % 40 < 8 && !(special && special.kind === 'custom') ? 'Stuck? Pause and tap Show me how. You keep your place' : '';

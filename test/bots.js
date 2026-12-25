@@ -60,7 +60,7 @@ const plays = [
 ];
 let bad = 0; const only = +process.argv[2];
 const demos = [];
-for (const gentle of [0, 1]) plays.forEach((p, i) => { if (only && +only !== i + 1) return; const b = new Bot(i, gentle); try { p(b); if (!b.w.won) b.fail('not won'); if (LV[i].objs.yarn && !b.w.yarn) b.fail('yarn not collected'); if (!gentle) demos[i] = b.log; console.log(`${gentle ? 'soft' : 'ok  '} ${String(i + 1).padStart(2)}  ${LV[i].name.padEnd(24)} ${(b.total / 60).toFixed(1)}s`); } catch (e) { bad++; console.log('FAIL', e.message, only ? e.stack : ''); } });
-if (process.argv.includes('--write') && !bad) require('fs').writeFileSync(__dirname + '/../js/demos.js', '// demos.js: written by "node test/bots.js --write". One way through each room: [input bits, ticks], "s" swap, ["r", tick] rewind, ["a", cat] lead.\nself.DEMOS = [\n' + demos.map(d => '  ' + JSON.stringify(d)).join(',\n') + '\n];\n');
-process.exitCode = bad ? 1 : 0;
+if (require.main === module) for (const gentle of [0, 1]) plays.forEach((p, i) => { if (only && +only !== i + 1) return; const b = new Bot(i, gentle); try { p(b); if (!b.w.won) b.fail('not won'); if (LV[i].objs.yarn && !b.w.yarn) b.fail('yarn not collected'); if (!gentle) demos[i] = b.log; console.log(`${gentle ? 'soft' : 'ok  '} ${String(i + 1).padStart(2)}  ${LV[i].name.padEnd(24)} ${(b.total / 60).toFixed(1)}s`); } catch (e) { bad++; console.log('FAIL', e.message, only ? e.stack : ''); } });
+if (require.main === module && process.argv.includes('--write') && !bad) require('fs').writeFileSync(__dirname + '/../js/demos.js', '// demos.js: written by "node test/bots.js --write". One way through each room: [input bits, ticks], "s" swap, ["r", tick] rewind, ["a", cat] lead.\nself.DEMOS = [\n' + demos.map(d => '  ' + JSON.stringify(d)).join(',\n') + '\n];\n');
+if (require.main === module) process.exitCode = bad ? 1 : 0;
 module.exports = { Bot, plays };
