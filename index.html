@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Luna & Moon and the Yule Cat</title>
+<meta name="claude:search" content="A Christmas puzzle platformer for phones, in the spirit of the 1989 Prince of Persia. Two Bengal cats, Luna and Moon, climb through twelve rooms inside a clock before midnight, rewinding time with a snow globe so that both cats can act at once. Drawn as a backlit paper-cut theatre with cats cut out of photographs.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#26060f">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700&family=Grenze:wght@700&family=Alegreya+Sans:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="boot">
+<canvas id="stage" aria-label="The game"></canvas>
+<header id="hud"><span id="num"></span><span id="rname"></span><span id="clockbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path id="mini" d="M12 12V4"/></svg><span id="time">60:00</span></span><button id="menu" aria-label="Pause and controls"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></header>
+<p id="hint" role="status"></p>
+<div id="controls">
+  <div id="dpad" role="group" aria-label="Move"><span id="dl"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></span><span id="dr"><svg viewBox="0 0 24 24"><path d="M8 4l10 8-10 8z"/></svg></span><span id="dd"><svg viewBox="0 0 24 24"><path d="M4 8h16l-8 10z"/></svg></span></div>
+  <div id="mid"><button id="globe" aria-label="Hold to rewind time"><svg viewBox="0 0 64 64"><path class="base" d="M14 50h36l5 11H9z"/><circle class="glass" cx="32" cy="29" r="25"/><path class="tree" d="M32 12l8 12h-4l7 10h-4l7 10H18l7-10h-4l7-10h-4z"/><g class="fl"><circle cx="16" cy="24" r="2"/><circle cx="47" cy="19" r="2"/><circle cx="22" cy="14" r="1.6"/><circle cx="50" cy="33" r="1.6"/><circle cx="14" cy="36" r="1.6"/></g></svg><em>Rewind</em></button>
+  <button id="swap"><img id="swapimg" alt=""><em id="swapname"></em></button></div>
+  <div id="acts"><button id="paw" aria-label="Paw"><svg viewBox="0 0 32 32"><ellipse cx="16" cy="21" rx="7.5" ry="6"/><ellipse cx="6.5" cy="14" rx="2.8" ry="3.8"/><ellipse cx="12.5" cy="8.5" rx="2.9" ry="4"/><ellipse cx="19.5" cy="8.5" rx="2.9" ry="4"/><ellipse cx="25.5" cy="14" rx="2.8" ry="3.8"/></svg></button><button id="up" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M4 16h16L12 5z"/></svg></button></div>
+</div>
+<main id="panel"></main>
+<div id="boot">Winding the clock</div>
+<script src="js/sim.js"></script><script src="js/levels.js"></script><script src="js/art.js"></script><script src="js/sound.js"></script><script src="js/game.js"></script>
+</body>
+</html>
