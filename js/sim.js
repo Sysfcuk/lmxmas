@@ -33,7 +33,8 @@
     guards: w.guards.map(g => ({ ...g })), baubles: w.baubles.map(b => ({ ...b })), boss: w.boss && { ...w.boss } });
 
   const at = (w, c, r) => c < 0 || c >= COLS || r < 0 || r >= ROWS ? '' : w.grid[r * COLS + c];
-  const isFloor = (ch, id) => ch === '=' || ch === '~' || ch === '%' || (ch === 'm' && id !== MOON);
+  const isFloor = (ch, id) => ch === '=' || ch === '~' || ch === '%' || ch === 'i' || ch === '<' || ch === '>' || (ch === 'm' && id !== MOON);
+  const BELT = 1.6, BOUNCE = [3.35, 2.45];     // loom belts carry; a wool bale throws Luna two floors up, and Moon barely one
   const floorAt = (w, x, r, id) => isFloor(at(w, Math.floor(x), r), id);
   const support = (w, x, r, id) => floorAt(w, x - 0.2, r, id) || floorAt(w, x + 0.2, r, id);
   const emit = (w, k, x, y, extra) => w.ev.push({ k, x, y, ...extra });
@@ -139,12 +140,14 @@
           if (c.stalk || (c.stepT > 0 && c.dirT < 8)) want = dir * CREEP; else { want = dir * RUN[c.id]; careful = false; c.stepT = 0; }
         } else if (c.stepT > 0) want = c.face * CREEP;
         if (c.stepT) c.stepT--;
-        const a = (want ? (careful ? 60 : Math.sign(want) === Math.sign(c.vx) || !c.vx ? 24 : 46) : 34) * DT;
+        const ice = at(w, Math.floor(c.x), r) === 'i', claws = bits & D;       // ▼ digs the claws in
+        const a = ice && !claws ? (want ? 11 : 2.2) * DT : (want ? (careful ? 60 : Math.sign(want) === Math.sign(c.vx) || !c.vx ? 24 : 46) : 34) * DT;
         c.vx += Math.max(-a, Math.min(a, want - c.vx));
-        if (careful && c.vx) { const s = Math.sign(c.vx); if (!floorAt(w, c.x + s * 0.12 + c.vx * DT, r, c.id)) c.vx = 0; }
+        if (careful && c.vx && (!ice || claws)) { const s = Math.sign(c.vx); if (!floorAt(w, c.x + s * 0.12 + c.vx * DT, r, c.id)) c.vx = 0; }
         moveX(w, c, c.vx * DT);
       }
     }
+    if (c.st === 'ground' || c.st === 'sit' || c.st === 'swat') { const ch = at(w, Math.floor(c.x), rowOf(c.y + 0.1)); if (ch === '<' || ch === '>') { const { ph, vx } = c; moveX(w, c, (ch === '>' ? BELT : -BELT) * DT); c.ph = ph; c.vx = vx; } }
     if (c.st === 'air') {
       if (c.coy) { c.coy--; if (c.buf) { jump(w, c, dir); } }
       if (dir) c.vx += Math.max(-9 * DT, Math.min(9 * DT, dir * Math.max(2.4, Math.abs(c.vx)) - c.vx));
@@ -162,8 +165,10 @@
         const cc = Math.floor(c.x), fall = fy(r) - c.top;
         if (c.id === MOON && at(w, cc, r) === '%' && c.vy > 3) { c.sm = r * COLS + cc; smash(w, cc, r); c.vy = 2; c.top = c.y; c.vx *= 0.2; c.cool = 26; break; }
         c.y = fy(r);
-        if (fall > 5.4) { die(w, c, 'fall'); return; }
-        c.st = 'ground'; c.tm = 0; c.vy = 0; if (!dir) c.vx *= 0.35; c.stepT = 0;
+        const bale = (w.lv.objs.bales || []).find(b => b.r === r && Math.abs(b.c + 0.5 - c.x) < 0.62);
+        if (bale && c.vy > 2 && !(bits & D)) { c.g = 26; c.vy = -Math.sqrt(52 * BOUNCE[c.id]); c.top = c.y; c.tm = 0; c.cool = 0; emit(w, 'boing', bale.c + 0.5, c.y, { id: c.id }); return; }
+        if (fall > 5.4 && !bale) { die(w, c, 'fall'); return; }
+        c.st = 'ground'; c.tm = 0; c.vy = 0; if (!dir && at(w, cc, r) !== 'i') c.vx *= 0.35; c.stepT = 0;
         emit(w, 'land', c.x, c.y, { id: c.id, hard: fall > 2.5 });
         spikesAt(w, c, true); return;
       }
@@ -356,6 +361,12 @@
     last() { return (this.snaps.length - 1) * 3; }
     tapeEnd() { return Math.max(this.tracks[0].length, this.tracks[1].length); }
   }
-  const api = { COLS, ROWS, SLAB, L, R, U, D, P, LUNA, MOON, fy, rowOf, isFloor, at, jawOpen, windUp, bossLead, createWorld, step, Session };
+  // The same room seen from behind: left and right change places. Used for tonight's room.
+  function flip(lv) {
+    const m = o => ({ ...o, c: 9 - o.c }), O = lv.objs, objs = {};
+    for (const k in O) objs[k] = k === 'yarn' ? [9 - O.yarn[0], O.yarn[1]] : k === 'spikes' ? O.spikes.map(s => [9 - s[0], s[1]]) : k === 'guards' ? O.guards.map(g => ({ ...m(g), face: -(g.face || -1) })) : O[k].map(m);
+    return { ...lv, rows: lv.rows.map(r => r.split('').reverse().join('').replace(/[<>]/g, q => q === '<' ? '>' : '<')), luna: lv.luna && [9 - lv.luna[0], lv.luna[1]], moon: lv.moon && [9 - lv.moon[0], lv.moon[1]], objs, hints: [], coach: undefined, flipped: 1 };
+  }
+  const api = { flip, mirrorBits, clone, COLS, ROWS, SLAB, L, R, U, D, P, LUNA, MOON, fy, rowOf, isFloor, at, jawOpen, windUp, bossLead, createWorld, step, Session };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : globalThis);

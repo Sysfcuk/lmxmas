@@ -1,11 +1,12 @@
-// levels.js: the twelve hours, and one more. Each room is five floors of ten cells.
+// levels.js: the twelve hours, one more, and the five valleys. Each room is five floors of ten cells.
 //   =  floor          ~  loose floor (falls soon after it is stepped on)
 //   #  wall           %  cracked floor (Moon breaks it by landing on it)
+//   i  ice, long slides (▼ digs in)      < >  loom belts, which carry
 //   m  moonbeam (only Luna can walk on it)       space  nothing
 // Objects sit on a cell [column, floor], floor 0 is the top one.
 (function (root) {
   // time to beat for the third crown, in seconds, rewinding included
-  const PAR = [20, 35, 25, 45, 45, 25, 35, 55, 35, 45, 60, 45, 60];
+  const PAR = [20, 35, 25, 45, 45, 25, 35, 55, 35, 45, 60, 45, 60, 40, 40, 45, 35, 25];
   const LEVELS = [
     { name: 'The unwrapping room', luna: [0, 4],
       rows: ['          ', '========  ', ' ===   ===', '=======   ', '====  ===='],
@@ -74,7 +75,33 @@
       rows: ['          ', '=  ~~~~~==', '  ======  ', '  =mmm~ ==', '==~~~~===='],
       objs: { doors: [{ c: 9, r: 1 }], yarn: [9, 3], plates: [{ c: 6, r: 3, opens: 'a' }, { c: 9, r: 4, heavy: 1, opens: 'b' }, { c: 3, r: 2, latch: 1, opens: 'b' }], gates: [{ id: 'a', c: 5, r: 4, close: 0.6 }, { id: 'b', c: 5, r: 2, close: 3 }] },
       hints: [[0, 'An hour that is on no clock. Everything you know, twice over']],
-      memory: 'The Princesses of Stroud. Official portrait.' },
+      memory: 'The Princesses of Stroud. Official portrait, both poops.' },
+    // Boxing Day: the five valleys
+    { name: 'The frozen canal', valley: 'Golden Valley', luna: [0, 1], moon: [1, 1],
+      rows: ['          ', '===iiii   ', '    =  ===', ' =iiiii== ', '=========='],
+      objs: { doors: [{ c: 8, r: 4 }], yarn: [4, 2], spikes: [[4, 3]], plates: [{ c: 8, r: 3, heavy: 1, opens: 'a' }, { c: 1, r: 3, latch: 1, opens: 'b' }], gates: [{ id: 'a', c: 2, r: 3, close: 2 }, { id: 'b', c: 6, r: 4 }] },
+      hints: [[0, 'Ice. Cats do not stop on ice. Hold ▼ to dig your claws in', 1], [0, 'Creep over the icicles with ▼ and an arrow. Moon can hold the gate', 3]],
+      memory: 'Luna on the canal. She meant to do that.' },
+    { name: 'The loom', valley: 'Nailsworth', luna: [0, 1], moon: [9, 4],
+      rows: ['          ', '=>>>>>>  =', '  <<<<<<==', '==<<<<<== ', '=========='],
+      objs: { doors: [{ c: 1, r: 4 }], yarn: [9, 1], jaws: [{ c: 4, r: 1 }, { c: 4, r: 2, ph: 0.7 }, { c: 5, r: 3, ph: 0.3 }], plates: [{ c: 8, r: 3, opens: 'a' }, { c: 3, r: 4, opens: 'a' }], gates: [{ id: 'a', c: 5, r: 4, close: 1.2 }] },
+      hints: [[0, 'The loom is still running. Go with the belts, or fight them', 1], [0, 'Against the belt now. Keep running', 3], [7, 'Stay on the bell plate and send Moon through', 3]],
+      memory: 'Moon supervised the mill all morning.' },
+    { name: 'The wool loft', valley: 'Slad', luna: [0, 4], moon: [1, 4],
+      rows: ['    ===   ', '          ', '==    ====', '          ', '=========='],
+      objs: { doors: [{ c: 9, r: 4 }], yarn: [4, 0], bales: [{ c: 3, r: 4 }, { c: 8, r: 2 }], plates: [{ c: 0, r: 2, opens: 'a' }, { c: 7, r: 4, heavy: 1, opens: 'a' }], gates: [{ id: 'a', c: 5, r: 4, close: 3 }] },
+      hints: [[0, 'Jump onto a wool bale. Luna is light, so she flies', 4], [6, 'Another bale. However far you fall, wool will catch you', 2]],
+      memory: 'Luna in the wool. Do not disturb.' },
+    { name: 'The steep street', valley: 'Painswick', moon: [0, 0],
+      rows: ['====%=====', '          ', '     <<== ', '===  =====', '=========='],
+      objs: { doors: [{ c: 0, r: 4 }], yarn: [8, 0], bales: [{ c: 3, r: 4 }, { c: 4, r: 4 }], guards: [{ c: 7, r: 3 }], jaws: [{ c: 6, r: 2 }], plates: [{ c: 0, r: 3, latch: 1, opens: 'a' }], gates: [{ id: 'a', c: 2, r: 4 }] },
+      hints: [[0, 'A long way down. Luckily somebody left some wool at the bottom', 0], [0, 'The gate opens from the ledge above it', 4], [5, 'Swat as the sword flashes, then hit back', 3]],
+      memory: 'Moon at the top. Moon did not walk up.' },
+    { name: 'The fifth valley', valley: 'The fifth valley', luna: [2, 4], moon: [7, 4], mirror: 1, split: 1,
+      rows: ['          ', ' =>>==ii= ', '=<<=  =ii=', ' =<<==ii= ', '=========='],
+      objs: { doors: [{ c: 3, r: 1 }, { c: 6, r: 1 }], yarn: [4, 4], spikes: [[7, 2]], jaws: [{ c: 2, r: 3 }] },
+      hints: [[0, 'They move as one again. Luna’s side is the mill, Moon’s is the ice', 4], [0, 'If they fall out of step, walk into a wall', 3]],
+      memory: 'Ruscombe or Toadsmoor? Nobody in Stroud agrees on the fifth.' },
   ];
   LEVELS.forEach((l, i) => { l.par = PAR[i]; });
   if (typeof module !== 'undefined') module.exports = LEVELS; else root.LEVELS = LEVELS;

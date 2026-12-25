@@ -22,6 +22,11 @@ class Bot {
   lead(id) { this.s.active = id; this.log.push(['a', id]); return this; }
   swat() { return this.tick(0).tick(P).until(0, c => c.st === 'ground', 30); }
   jaws(c, r, x) { const j = LV[this.i].objs.jaws.find(q => q.c === c && q.r === r); this.stop().until(0, (_, w) => S.jawOpen(w, j) >= 1 && S.jawOpen({ t: w.t - 2 }, j) < 1); return this.run(x); }
+  // Imagine it first: hold nothing for n ticks, then b until done(cat) or trouble; do the first n that ends well.
+  aim(b, done, ok = () => true, pre = 0) { this.stop(); for (let n = 0; n < 130; n++) { const w = S.clone(this.w), a = this.s.active, tr = [[], []]; let i = 0; const go = q => S.step(w, q, a, tr); for (let k = 0; k < n && !w.lost; k++) go(pre); while (i < 260 && !w.lost && !done(w.cats[a])) { go(b); i++; } if (!w.lost && i < 260 && ok(w.cats[a])) return this.tick(pre, n).tick(b, i); } this.fail('no way to ' + done); }
+  // Jump from x onto a bale, then find when to steer d so as to land on floor r.
+  bale(x, d, e, r) { this.to(x); this.tick(d | U); this.until(d, c => c.vy < -8, 120); return this.steer(e, r); }
+  steer(e, r) { const a = this.s.active; for (let n = 0; n < 70; n++) { const w = S.clone(this.w), tr = [[], []]; let i = 0; for (let k = 0; k < n; k++) S.step(w, 0, a, tr); while (i++ < 150 && !w.lost && w.cats[a].st !== 'ground') S.step(w, e, a, tr); if (!w.lost && w.cats[a].st === 'ground' && S.rowOf(w.cats[a].y) === r) return this.tick(0, n).until(e, c => c.st === 'ground'); } this.fail('cannot steer to floor ' + r); }
   duel() { const g = this.w.guards.find(g => g.st !== 'dead' && g.r === S.rowOf(this.c.y)); const f = g.x > this.c.x ? R : L;
     while (g && this.w.guards.find(q => q.home === g.home && q.r === g.r).st !== 'dead') {
       const q = () => this.w.guards.find(q => q.home === g.home && q.r === g.r);
@@ -45,6 +50,13 @@ const plays = [
   b => { b.up(R).run(6.3).until(0, c => S.rowOf(c.y) === 4 && c.st === 'ground'); const T = b.s.tracks[0].findIndex(f => f.x > 5.98 && f.st === 'ground' && S.rowOf(f.y) === 3);
     b.rewind(0).swap().to(1.8).tick(0, Math.max(0, T - 50 - b.w.t)).run(6.5).to(9.4); b.swap(); b.to(7.6).up(R).to(9.3).to(8.5).up(L).to(3.5); b.swap(); b.to(7.6).up(R).to(8.4).up(L).to(2.5); b.swap().to(2.5); const t0 = Math.ceil(b.w.t / 3) * 3; b.tick(0, t0 - b.w.t);
     const go = () => { b.up(R).run(8.4).to(9.4).door(); }; go(); b.rewind(t0).lead(0).swap(); go(); b.until(0, (_, w) => w.won, 200); },
+  // the five valleys
+  b => { const claws = d => b.until(D, c => Math.abs(c.vx) < 0.01 && (c.st === 'sit' || c.st === 'ground')).tick(0), hop = (x, d) => { b.run(x).tick(d | U).until(d, c => c.st === 'ground'); claws(); };
+    hop(6.6, R); b.to(8.4); b.leapOver(7.25).stop(); b.drop(R); claws(); b.swap(); b.to(2.4); hop(6.6, R); b.run(7.3).stop().drop(L); claws(); b.to(8.4); b.swap(); b.creep(1.6); b.stop().drop(L); b.to(8.5).door(); b.drop(R).to(8.5).door(); },
+  b => { b.aim(R, c => c.x > 5.5); b.run(6.7).tick(R | U).until(R, c => c.st === 'ground').to(9.4); b.drop(L).to(8.4).aim(L, c => c.x < 3); b.until(L, c => S.rowOf(c.y) === 3 && c.st === 'ground').to(1.5).aim(R, c => c.x > 6.5).to(8.5); b.swap().to(3.5).swap(); b.drop(R).to(3).to(1.5).door(); b.to(1.5).door(); },
+  b => { b.bale(1.5, R, R, 2).bale(6.5, R, L, 0).to(4.4); b.until(L, c => S.rowOf(c.y) === 2 && c.st === 'ground').to(0.5); b.swap().to(4.2).to(7.5).swap(); b.drop(R).to(7).to(9.5).door(); b.to(9.5).door(); },
+  b => { b.leapOver(3.7).to(8.4).to(6.5).tick(L | U).until(0, c => c.vy < -8, 200).steer(R, 3).duel(); b.to(9.4).up(L); b.to(8.4).aim(L, c => c.x < 5.4); b.until(L, c => S.rowOf(c.y) === 3 && c.st === 'ground').to(0.5).drop(R).to(0.6).door(); },
+  b => { b.to(4.5).to(0.4).tick(L, 30).up(R); b.aim(R, c => c.x > 4.5).tick(R, 60).stop().up(L); b.until(L | D, () => b.w.cats[1].x > 8.1).tick(L, 90).stop(); b.up(R); b.to(3.5).door(); },
 ];
 let bad = 0; const only = +process.argv[2];
 const demos = [];
