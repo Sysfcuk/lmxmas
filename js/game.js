@@ -1,10 +1,10 @@
 // game.js: input, the time globe, drawing order, and every screen around the rooms.
 (function () {
   const { L, R, U, D, P, fy, rowOf, Session } = Sim, $ = id => document.getElementById(id);
-  const cv = $('stage'), x = cv.getContext('2d'), still = document.createElement('canvas');
+  const cv = $('stage'), x = cv.getContext('2d', { alpha: false }), still = document.createElement('canvas');
   const NUM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'], NAME = ['Luna', 'Moon'], HOUR = 3600;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let save = { clock: HOUR, open: 0, yarn: [], best: [], extra: 0, seen: 0, mute: false, gentle: 0, left: 0, music: 1, fx: 1, buzz: 1, big: 0, clear: 0, ghost: 1, hats: [0, 0], daily: null, draft: '', built: 0 };
+  let save = { clock: HOUR, open: 0, yarn: [], best: [], extra: 0, seen: 0, mute: false, gentle: 0, left: 0, music: 1, fx: 1, buzz: 1, big: 0, clear: 0, plain: 0, ghost: 1, hats: [0, 0], daily: null, draft: '', built: 0 };
   try { save = Object.assign(save, JSON.parse(localStorage.getItem('luna-moon.v1') || '{}')); } catch (e) { /* private mode */ }
   const store = () => { try { localStorage.setItem('luna-moon.v1', JSON.stringify(save)); } catch (e) { /* fine */ } };
 
@@ -30,11 +30,13 @@
     let size = tall ? Math.min(w, h - pad - top - 62) : Math.min(h - (h > 560 ? 74 : 48), w - 2 * Math.max(168, Math.min(230, w * 0.25)));
     const u = size / 10.6; V = { w, h, d, u, tall, ox: (w - u * 10) / 2, oy: tall ? top + u * 0.3 + Math.max(0, (h - pad - top - 62 - size) * 0.42) : (h - size) / 2 + u * 0.3 - (h > 560 ? 14 : 16), size };
     cv.width = Math.round(w * d); cv.height = Math.round(h * d); still.width = cv.width; still.height = cv.height;
-    const b = V.oy + u * 10.3; document.documentElement.style.setProperty('--under', b + 16 + 'px'); document.documentElement.style.setProperty('--pad', pad + 'px'); document.documentElement.style.setProperty('--side', (w - size) / 2 + 'px'); for (const [k, v] of [['tx', V.ox], ['ty', b - 14], ['tw', u * 10]]) document.documentElement.style.setProperty('--' + k, v + 'px'); document.body.classList.toggle('left', !!save.left); document.body.classList.toggle('big', !!save.big); Art.opt.clear = save.clear;
-    if (s || mode === 'build') paintStill();
+    const b = V.oy + u * 10.3; document.documentElement.style.setProperty('--under', b + 16 + 'px'); document.documentElement.style.setProperty('--pad', pad + 'px'); document.documentElement.style.setProperty('--side', (w - size) / 2 + 'px'); for (const [k, v] of [['tx', V.ox], ['ty', b - 14], ['tw', u * 10]]) document.documentElement.style.setProperty('--' + k, v + 'px'); document.body.classList.toggle('left', !!save.left); document.body.classList.toggle('big', !!save.big); Art.opt.clear = save.clear; Art.opt.plain = save.plain;
+    if (mode === 'build') toys.draft = toys.draft; else if (s) paintStill();
   }
   const skin = () => special && special.kind === 'custom' ? 15 : room;
-  function paintStill(lv = s && s.lv, i = skin()) { if (!lv) return; const g = still.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, still.width, still.height); const k = V.u * V.d; g.setTransform(k, 0, 0, k, V.ox * V.d, V.oy * V.d); Art.paintRoom(g, i, lv, [-V.ox / V.u, -V.oy / V.u, V.w / V.u, V.h / V.u]); }
+  // Behind the stage: sky, far hills, near hills. Each slides a little as you walk (not for calm, clear or simple views).
+  const backs = [0, 1, 2].map(() => document.createElement('canvas')), SLIDE = [0.1, -0.16, -0.42], TOP = [0, 4.4, 6]; let flat = true, look = 0, slid = null; const set = document.createElement('canvas'); // set: sky, hills and stage put together, redone only when something slides
+  function paintStill(lv = s && s.lv, i = skin(), one = mode === 'build') { if (!lv) return; flat = !!(one || save.clear || save.plain); slid = null; if (!flat) { const k = V.u * V.d; backs.forEach((c, n) => { c.width = Math.ceil(11.2 * k); c.height = Math.ceil((10 - TOP[n]) * k); const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0.6 * k, -TOP[n] * k); Art.paintBack(g, i, n); }); } const g = still.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, still.width, still.height); const k = V.u * V.d; g.setTransform(k, 0, 0, k, V.ox * V.d, V.oy * V.d); Art.paintRoom(g, i, lv, [-V.ox / V.u, -V.oy / V.u, V.w / V.u, V.h / V.u], !flat); }
 
   // ---------------------------------------------------------------- input
   const keys = {}, touch = new Map(); let pend = 0, byKey = false;
@@ -158,7 +160,7 @@
   function handBack() { const k = demo && demo.keep; if (!k) return again(); again(); s = k.s; spent = k.spent; rec = k.rec; falls = k.falls; sawPlate = k.sawPlate; seenAt = k.seenAt; frozen = s.w.t > 0; over = 0; still_ = [0, 0]; face(); hint = null; advise(); }
   function show_me() { const f = falls, keep = s.w.t && !s.w.won ? { s, spent, rec, falls, sawPlate, seenAt } : null; again(true); falls = f; demo = { keep, q: DEMOS[room], i: 0, n: 0, back: null, done: 0 }; document.body.classList.add('demo'); }
   let last = 0, acc = 0;
-  function frame(now) { requestAnimationFrame(frame); acc = Math.min(0.1, acc + (now - last) / 1000 || 0); last = now; while (acc >= 1 / 60) { acc -= 1 / 60; tick(); } draw(); }
+  function frame(now) { requestAnimationFrame(frame); acc = Math.min(0.1, acc + (now - last) / 1000 || 0); last = now; while (acc >= 1 / 60) { acc -= 1 / 60; rise++; tick(); } draw(); }
 
   // ---------------------------------------------------------------- drawing
   const inks = () => { const n = got(), c = Art.YARN.slice(0, 13).filter((_, i) => save.yarn[i] || (s && !special && mode === 'play' && i === room && s.w.yarn)); return [c.length ? c : ['#e2342d'], Math.max(n, c.length)]; };
@@ -167,19 +169,27 @@
     const d = V.d; x.setTransform(d, 0, 0, d, 0, 0);
     if (mode === 'build') { x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(still, 0, 0); const k = V.u * d; x.setTransform(k, 0, 0, k, V.ox * d, V.oy * d); toys.drawBuild(x, time); } else if (mode === 'play' || mode === 'card') { drawPlay(); snow(0.7); } else { drawPoster(); snow(); }
   }
+  let rise = 99; // ticks since the curtain began to go up
+  const shut = () => ending > 12 ? Art.ease(Math.min(1, (ending - 12) / 30)) : 1 - Art.ease(Math.min(1, rise / 46));
   function drawPlay() {
-    const d = V.d, k = V.u * d, w = s.w; x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(still, 0, 0);
+    const d = V.d, k = V.u * d, w = s.w; x.setTransform(1, 0, 0, 1, 0, 0);
+    if (!flat) {
+      if (!calm) look += (Art.clamp((w.cats[s.active].x - 5) / 5, -1, 1) - look) * 0.045; const at = SLIDE.map(v => Math.round(look * v * k)), key = at.join();
+      if (key !== slid) { const g = set.getContext('2d', { alpha: false }), X = Math.floor(V.ox * d) - 1, Y = Math.floor(V.oy * d) - 1, Z = Math.ceil(10 * k) + 3; if (slid === null) { set.width = cv.width; set.height = cv.height; g.drawImage(still, 0, 0); } slid = key; g.save(); g.beginPath(); g.rect(X, Y, Z, Z); g.clip(); backs.forEach((b, n) => g.drawImage(b, Math.round((V.ox - 0.6 * V.u) * d) + at[n], Math.round(V.oy * d + TOP[n] * k))); g.drawImage(still, X, Y, Z, Z, X, Y, Z, Z); g.restore(); }
+    }
+    x.drawImage(flat ? still : set, 0, 0);
     const sx = calm ? 0 : (Math.random() - 0.5) * shake, sy = calm ? 0 : (Math.random() - 0.5) * shake;
     x.setTransform(k, 0, 0, k, (V.ox + sx * V.u) * d, (V.oy + sy * V.u) * d); x.save(); x.beginPath(); x.rect(0, 0, 10, 10); x.clip();
     const [cols, n] = inks();
     Art.drawRoom(x, w, skin(), time, { cats: g => {
       const gh = mode === 'play' && !w.won ? ghostAt() : null; if (gh) { Art.drawCat(g, gh, time, { alpha: 0.32 }); g.font = '700 0.3px "Alegreya Sans",sans-serif'; g.textAlign = 'center'; g.fillStyle = '#ffe27a'; g.globalAlpha = 0.85; g.fillText('best', gh.x, gh.y - 1.25); g.globalAlpha = 1; }
       if (rewinding) trail.forEach((t, i) => t.forEach(c => { if (c && c.st !== 'out') Art.drawCat(g, c, time, { alpha: 0.07 + i * 0.03 }); }));
+      if (!save.plain) for (const c of w.cats) if (c && !w.lost && ['ground', 'air', 'leap', 'sit', 'swat'].includes(c.st)) Art.shadow(g, w, c.x, c.y);
       for (const id of [1 - s.active, s.active]) {
         const c = w.cats[id]; if (!c) continue; if (c.st === 'out' && c.tm > 22) continue;
         const tr = s.tracks[id], act = id === s.active;
         if (!act && !rewinding) { g.fillStyle = id ? '#ffd28a' : '#eef4ff'; for (let q = 12; q < 110; q += 9) { const f = tr[w.t + q]; if (!f || f.idle || f.st === 'out') break; g.globalAlpha = 0.75 * (1 - q / 115); Art.circle(g, f.x, f.y - 0.12, 0.06); g.fill(); } g.globalAlpha = 1; }
-        const near = close > 20 && c.st === 'ground', o = { sitting: (near || still_[id] > 200 || (!act && c.idle > 12)) && !s.lv.mirror, still: still_[id], near, squash: squash[id], scarf: n ? cols : null, alpha: c.st === 'dead' ? Math.max(0, 1 - c.tm / 40) : c.st === 'out' ? 1 - c.tm / 22 : 1, scale: c.st === 'out' ? 1 - c.tm / 60 : 1 };
+        const near = close > 20 && c.st === 'ground', o = { sitting: (near || still_[id] > 200 || (!act && c.idle > 12)) && !s.lv.mirror, still: still_[id], near, light: Art.lightAt(w, skin(), c), squash: squash[id], scarf: n ? cols : null, alpha: c.st === 'dead' ? Math.max(0, 1 - c.tm / 40) : c.st === 'out' ? 1 - c.tm / 22 : 1, scale: c.st === 'out' ? 1 - c.tm / 60 : 1 };
         if (c.echo) { g.globalAlpha = 0.35; const q = g.createRadialGradient(c.x, c.y - 0.45, 0.1, c.x, c.y - 0.45, 1); q.addColorStop(0, '#dcecff'); q.addColorStop(1, 'rgba(220,236,255,0)'); g.fillStyle = q; g.fillRect(c.x - 1, c.y - 1.45, 2, 2); g.globalAlpha = 1; o.alpha *= 0.82; if (Math.random() < 0.3 && !frozen && !calm) parts.push({ x: c.x - c.face * 0.3, y: c.y - Math.random() * 0.8, vx: 0, vy: 0.2, g: 0.3, t: 0, life: 0.6, col: '#eaf4ff', sz: 0.05 }); }
         const neck = [c.x + c.face * 0.2, c.y - 0.55], sc = scarves[id]; if (n) { g.globalAlpha = o.alpha; sc.draw(g, cols); g.globalAlpha = 1; }
         const [ax, ay] = Art.drawCat(g, near ? { ...c, face: Math.sign(w.cats[1 - id].x - c.x) } : c, time, o); if (n) sc.step(ax, ay, 2 + Math.min(11, n) * 2, calm ? 0 : Math.sin(time * 3 + id) * 0.0012);
@@ -195,7 +205,7 @@
       const glow = (a, b, r) => { const q = g.createRadialGradient(a, b, r * 0.3, a, b, r); q.addColorStop(0, '#000'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 10, 10); };
       for (const q of w.cats) if (q && q.st !== 'out') glow(q.x, q.y - 0.5, 2.7 + Math.sin(time * 5 + q.id) * 0.06); for (const q of s.lv.objs.doors) glow(q.c + 0.5, fy(q.r) - 0.7, 1); x.drawImage(c, 0, 0, 10, 10);
     }
-    x.restore(); if (!(special && special.steady)) tape();
+    const q = shut(); if (calm) { if (q > 0.01) { x.globalAlpha = q; x.fillStyle = Art.act(skin()).ink; x.fillRect(0, 0, 10, 10); x.globalAlpha = 1; } } else Art.curtain(x, q); x.restore(); if (!(special && special.steady)) tape();
   }
   function tape() { // both cats' recorded lives, and where we are in them
     const w = s.w, y = 10.42, E = end(), W = 9.6; let lane = 0;
@@ -227,7 +237,7 @@
   const mmss = t => { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   function show(m, html) { mode = m; const o = $('panel'); o.className = m; o.innerHTML = html; document.body.dataset.mode = m; const f = o.querySelector('button.go'); if (f && byKey) f.focus({ preventScroll: true }); }
   const on = (id, f) => $(id).addEventListener('click', () => { Sound.init(); f(); });
-  const CROWN = '<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 16 1 4l6 5 5-8 5 8 6-5-1 12z"/></svg>', SETS = [['gentle', 'Gentle: slower dangers, no clock'], ['music', 'Music'], ['fx', 'Sound effects'], ['left', 'Left-handed'], ['buzz', 'Vibration'], ['big', 'Bigger buttons'], ['clear', 'Clearer view'], ['ghost', 'Race my best']];
+  const CROWN = '<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 16 1 4l6 5 5-8 5 8 6-5-1 12z"/></svg>', SETS = [['gentle', 'Gentle: slower dangers, no clock'], ['music', 'Music'], ['fx', 'Sound effects'], ['left', 'Left-handed'], ['buzz', 'Vibration'], ['big', 'Bigger buttons'], ['clear', 'Clearer view'], ['plain', 'Simpler graphics'], ['ghost', 'Race my best']];
   function title() {
     scene = 0; s = null; const started = save.seen;
     show('title', `<div class="head"><h1>The Princesses<br>of Stroud<small>The Quest for the Golden Poop</small></h1></div><div class="foot"><button class="go" id="b1">${!started ? 'Begin' : save.open >= 12 ? 'Open the clock' : 'Continue, hour ' + NUM[Math.min(11, save.open)]}</button>${started ? `<div class="trio">${save.open < 12 ? '<button id="b2">The clock</button>' : ''}<button id="b3">Tonight’s room</button><button id="b4">Toy box</button></div>` : ''}</div>`);
@@ -242,7 +252,7 @@
     if ($('b2')) { let sure = 0; on('b2', () => { if (!sure++) { $('b2').textContent = 'Tap again to erase everything'; return; } Object.assign(save, { clock: HOUR, open: 0, yarn: [], best: [], extra: 0, seen: 0, hats: [0, 0] }); ghosts = {}; try { localStorage.removeItem(GK); } catch (e) { /* fine */ } dress(); store(); title(); }); }
   }
   function play(i, plain, sp = null) {
-    if (i !== room || sp !== special) falls = 0; special = sp; rec = []; const lv = sp ? sp.lv : LEVELS[i]; demo = null; scrub = null; stale = false; close = 0; still_ = [0, 0]; document.body.classList.remove('demo'); $('globe').classList.remove('on'); room = i; s = new Session(lv, !plain && save.gentle); spent = 0; over = 0; ending = 0; frozen = false; rewinding = false; sawPlate = false; calmT = 0; seenAt = new Set(); paused = false; pend = 0; parts = []; trail = []; touch.clear(); scarves = [new Art.Scarf(), new Art.Scarf()]; show('play', ''); $('num').textContent = sp ? '' : NUM[i] || ''; $('rname').textContent = sp ? sp.name : lv.valley && lv.valley.toLowerCase() !== lv.name.toLowerCase() ? lv.valley + ': ' + lv.name : lv.name;
+    if (i !== room || sp !== special) falls = 0; if (mode !== 'play' || i !== room || sp !== special) { rise = 0; look = 0; } special = sp; rec = []; const lv = sp ? sp.lv : LEVELS[i]; demo = null; scrub = null; stale = false; close = 0; still_ = [0, 0]; document.body.classList.remove('demo'); $('globe').classList.remove('on'); room = i; s = new Session(lv, !plain && save.gentle); spent = 0; over = 0; ending = 0; frozen = false; rewinding = false; sawPlate = false; calmT = 0; seenAt = new Set(); paused = false; pend = 0; parts = []; trail = []; touch.clear(); scarves = [new Art.Scarf(), new Art.Scarf()]; show('play', ''); $('num').textContent = sp ? '' : NUM[i] || ''; $('rname').textContent = sp ? sp.name : lv.valley && lv.valley.toLowerCase() !== lv.name.toLowerCase() ? lv.valley + ': ' + lv.name : lv.name;
     document.documentElement.style.setProperty('--ink', Art.act(skin()).ink); document.documentElement.style.setProperty('--wall', Art.act(skin()).wall); face(); paint(); layout(); hint = null; advise(); Sound.play(skin() > 12 ? 4 : i === 11 ? 3 : Math.floor(i / 4) % 3); Sound.reverse(false); Sound.meow(s.active);
   }
   function cleared() {

@@ -11,14 +11,28 @@
   const heart = (x, a, b, r) => { x.beginPath(); x.moveTo(a, b + r); x.bezierCurveTo(a - r * 1.7, b - r * 0.2, a - r * 0.8, b - r * 1.3, a, b - r * 0.4); x.bezierCurveTo(a + r * 0.8, b - r * 1.3, a + r * 1.7, b - r * 0.2, a, b + r); x.fill(); };
   const act = i => ACTS[i > 12 ? 4 : i >= 11 ? 3 : Math.floor(i / 4)];
   const YARN = ['#f04d3e', '#ffb52e', '#3fb68b', '#f7efe0', '#ff7fa0', '#4fa3e0', '#f58433', '#9ad05a', '#b57be0', '#ffd95e', '#e8384f', '#ffffff', '#ffc93c', '#7cc6e8', '#d3202f', '#f2dcae', '#6fae5c', '#c79be8'];
-  const opt = { clear: 0 }, hats = [0, 0];
+  const opt = { clear: 0, plain: 0 }, hats = [0, 0];
   const LINK = { a: '#ffd23f', b: '#ff6f8f', c: '#7fe3c4', d: '#9db7ff', k: '#ffd23f' };
   const CREAM = '#fff3dc';
   const FUR = [{ base: '#aaa49d', dark: '#211e1d', paw: '#cfc6b8', img: 'fur-luna', head: 'luna-front', hs: 0.74 }, { base: '#c58a49', dark: '#24120a', paw: '#d9a566', img: 'fur-moon', head: 'moon-side', hs: 0.76 }];
   const img = {}, heads = [];
   const load = () => Promise.all(['luna-front', 'moon-side', 'fur-luna', 'fur-moon', 'pair'].map(n => new Promise(res => {
     const i = new Image(); i.onload = i.onerror = () => { img[n] = i; res(); }; i.src = 'img/' + n + '.webp'; }))).then(() => FUR.forEach((f, k) => dress(k, hats[k])));
-  const dress = (k, hat) => { hats[k] = hat; if (img[FUR[k].head]) heads[k] = bakeHead(img[FUR[k].head], k, hat); }, portrait = (k, hat) => bakeHead(img[FUR[k].head], k, hat);
+  const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  // Where the eyes are in each photograph (centre, radii, tilt, and where to borrow fur for the lid), and the ear that twitches.
+  const LOOK = [{ eyes: [[0.21, 0.585, 0.092, 0.072, 0, 0.02, -0.15], [0.662, 0.555, 0.115, 0.078, -0.1, 0, -0.16]], ear: [[0.61, 0.33], [1, 0.4], 0.8, 0.37, 0.13] },
+    { eyes: [[0.4, 0.562, 0.088, 0.066, -0.35, 0.03, -0.13], [0.105, 0.635, 0.042, 0.052, 0.2, 0.09, -0.06]], ear: [[0.575, 0.3], [1, 0.41], 0.78, 0.36, 0.12] }];
+  function expression(im, id, shut, ear) { // the same photograph, blinking or listening
+    const w = im.width, h = im.height, c = sheet(w, h), x = c.getContext('2d'), L = LOOK[id]; x.drawImage(im, 0, 0);
+    if (ear) { const [[a, b], [e, f], px, py, turn] = L.ear, cut = (g, up) => { g.beginPath(); g.moveTo(a * w, (b - up) * h); g.lineTo(e * w, (f - up) * h); g.lineTo(w, 0); g.lineTo(a * w + (id ? 0 : 0.12 * w), 0); g.closePath(); };
+      const q = sheet(w, h), g = q.getContext('2d'); cut(g, 0); g.clip(); g.drawImage(im, 0, 0); x.save(); cut(x, 0.05); x.clip(); x.clearRect(0, 0, w, h); x.restore(); x.save(); x.translate(px * w, py * h); x.rotate(turn); x.scale(1, 0.95); x.drawImage(q, -px * w, -py * h); x.restore(); }
+    if (shut === 1) for (const [a, b, rx, ry, t, dx, dy] of L.eyes) { const q = sheet(w, h), g = q.getContext('2d'); g.drawImage(im, -dx * w, -dy * h); g.globalCompositeOperation = 'destination-in'; g.translate(a * w, b * h); g.rotate(t); g.scale(rx * w * 1.32, ry * h * 1.32); const m = g.createRadialGradient(0, 0, 0.66, 0, 0, 1); m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = m; g.fillRect(-20, -20, 40, 40); x.globalCompositeOperation = 'source-atop'; x.drawImage(q, 0, 0); x.globalCompositeOperation = 'source-over'; }
+    if (shut) for (const [a, b, rx, ry, t, dx, dy] of L.eyes) { x.save(); x.translate(a * w, b * h); x.rotate(t); if (shut < 1) { x.save(); x.beginPath(); x.ellipse(0, 0, rx * w, ry * h, 0, 0, TAU); x.clip(); x.beginPath(); x.rect(-w, -h, 2 * w, h - ry * h * 0.05); x.clip(); x.rotate(-t); x.drawImage(im, -(a + dx) * w, -(b + dy) * h); x.rotate(t); const g = x.createLinearGradient(0, -ry * h, 0, ry * h); g.addColorStop(0, 'rgba(20,10,5,.28)'); g.addColorStop(0.5, 'rgba(20,10,5,0)'); x.fillStyle = g; x.fillRect(-w, -h, 2 * w, 2 * h); x.restore(); }
+      x.strokeStyle = '#1c120e'; x.lineCap = 'round'; x.lineWidth = w * 0.02; x.beginPath(); if (shut < 1) { x.moveTo(-rx * w, 0); x.lineTo(rx * w, 0); } else { x.moveTo(-rx * w * 0.92, ry * h * 0.12); x.quadraticCurveTo(0, ry * h * 1.25, rx * w * 0.92, ry * h * 0.12); } x.stroke(); x.restore(); }
+    return c;
+  }
+  const lit = {};
+  const dress = (k, hat) => { hats[k] = hat; const im = img[FUR[k].head]; if (!im || !im.width) return; heads[k] = bakeHead(im, k, hat); heads[k].half = bakeHead(expression(im, k, 0.5), k, hat); heads[k].shut = bakeHead(expression(im, k, 1), k, hat); heads[k].ear = bakeHead(expression(im, k, 0, 1), k, hat); }, portrait = (k, hat) => bakeHead(img[FUR[k].head], k, hat);
   function bakeHead(im, id, hat = 0) { // the cream edge left by the scissors
     const h = 220, w = Math.round(im.width / im.height * h) || h, p = 24, c = document.createElement('canvas'), m = document.createElement('canvas');
     c.width = m.width = w + p * 2; c.height = m.height = h + p * 2;
@@ -30,7 +44,44 @@
   const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => k * k * (3 - 2 * k);
   const circle = (x, a, b, r) => { x.beginPath(); x.arc(a, b, r, 0, TAU); };
 
+  // a soft round light, painted once for each colour
+  const glows = {}; function glow(x, a, b, r, col, k = 1, ry = r) {
+    let c = glows[col]; if (!c) { c = glows[col] = sheet(64, 64); const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, col); q.addColorStop(0.35, col + '8c'); q.addColorStop(0.7, col + '26'); q.addColorStop(1, col + '00'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }
+    const A = x.globalAlpha; x.globalAlpha = A * k; x.drawImage(c, a - r, b - ry, 2 * r, 2 * ry); x.globalAlpha = A;
+  }
+  const shine = (x, ...a) => { if (opt.plain) return; const m = x.globalCompositeOperation; x.globalCompositeOperation = 'screen'; glow(x, ...a); x.globalCompositeOperation = m; };
+  // fibres and flecks, so everything that is meant to be paper looks like it
+  let fibre; function grain(g, k) {
+    if (opt.plain) return; if (!fibre) { fibre = sheet(256, 256); const f = fibre.getContext('2d'), r = rng(77); for (let i = 0; i < 5200; i++) { f.fillStyle = r() < 0.5 ? `rgba(255,240,215,${0.05 + r() * 0.13})` : `rgba(0,0,0,${0.05 + r() * 0.16})`; f.fillRect(Math.floor(r() * 256), Math.floor(r() * 256), 1 + r() * 1.6, 1 + r() * 1.6); }
+      f.lineWidth = 0.8; for (let i = 0; i < 240; i++) { const a = r() * 256, b = r() * 256, t = r() * TAU, l = 5 + r() * 13; f.strokeStyle = r() < 0.6 ? 'rgba(255,240,215,.13)' : 'rgba(0,0,0,.16)'; f.beginPath(); f.moveTo(a, b); f.quadraticCurveTo(a + Math.cos(t + 0.5) * l / 2, b + Math.sin(t + 0.5) * l / 2, a + Math.cos(t) * l, b + Math.sin(t) * l); f.stroke(); } }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = k; g.fillStyle = g.createPattern(fibre, 'repeat'); g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore();
+  }
+  // The edge of the face that catches the light, for each colour of light and each side it can come from
+  function litHead(k, col, side) {
+    const key = k + col + side; if (lit[key]) return lit[key]; const im = img[FUR[k].head], h = 220, p = 24, w = Math.round(im.width / im.height * h), c = sheet(w + p * 2, h + p * 2), g = c.getContext('2d');
+    g.drawImage(im, p, p, w, h); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-out'; g.filter = 'blur(5px)'; g.drawImage(im, p - side * 15, p + 8, w, h); return lit[key] = c;
+  }
+
   // ------------------------------------------------------------------ cats
+  const floorBelow = (w, a, b) => { if (a < 0 || a >= 10) return null; for (let q = 0; q < 5; q++) if (fy(q) >= b - 0.08) { const ch = at(w, Math.floor(a), q); if (ch === '#') return null; if (ch !== ' ') return fy(q); } return null; };
+  function shadow(x, w, a, b, size = 1) { // on whatever floor is underneath, and never past the edge of it
+    const f = floorBelow(w, a, b); if (f === null) return; const d = f - b, k = clamp(1 - d / 3.2, 0, 1); if (!k) return; const W = 0.68 * size * (0.55 + 0.45 * k), solid = c => floorBelow(w, c, f) === f;
+    const l = solid(a - W) ? a - W : Math.max(a - W, Math.floor(a)), e = solid(a + W) ? a + W : Math.min(a + W, Math.floor(a) + 1); x.save(); x.beginPath(); x.rect(l, f - 0.14, e - l, 0.34); x.clip(); glow(x, a, f + 0.015, W, '#0a0410', 0.85 * k, 0.15); x.restore();
+  }
+  const moonOf = i => { const r = rng(i * 977 + 13); return [2 + r() * 6, 2 + r() * 1.6, i === 11 ? 0.01 : 0.9 + r() * 0.5]; };
+  // what light falls on a cat standing here: moonlight from one side, lamplight from the nearest door
+  function lightAt(w, i, c) {
+    if (opt.plain || opt.clear) return null; const m = moonOf(i), side = clamp((m[0] - c.x) / 1.6, -1, 1); let warm = 0, ws = 1;
+    for (const d of w.lv.objs.doors || []) { const k = clamp(1.25 - Math.hypot(d.c + 0.5 - c.x, fy(d.r) - c.y) / 2.4, 0, 1); if (k > warm) { warm = k; ws = d.c + 0.5 > c.x ? 1 : -1; } }
+    return { col: act(i).rim, side, warm, ws, k: i === 11 ? 0.5 : 0.8 };
+  }
+  // blinking, slow blinks between friends, and an ear that turns to listen
+  function mood(c, time, o) {
+    if (c.st === 'dead') return 'shut'; const t = time + c.id * 2.3, n = Math.floor(t / 3.7), q = t - n * 3.7, z = (n * 7 + c.id * 3) % 5;
+    if (o.sitting && z < 3) { const k = q - 0.8; if (k > 0 && k < 1.5) return k < 0.16 || k > 1.3 ? 'half' : 'shut'; }
+    const b = q < 0.17 ? q : z === 1 && q > 0.32 && q < 0.49 ? q - 0.32 : -1; if (b >= 0) return b < 0.04 || b > 0.13 ? 'half' : 'shut';
+    return z % 2 === 0 && ((q > 2.1 && q < 2.2) || (q > 2.32 && q < 2.4)) ? 'ear' : '';
+  }
   function pose(c, time, sitting, still = 0, near = 0) {
     const o = { hip: [-0.3, -0.4], sh: [0.22, -0.44], hr: 0.2, sr: 0.17, head: [0.46, -0.72], ha: 0, paws: [[-0.36, 0], [-0.24, 0], [0.2, 0], [0.32, 0]], tail: [[-0.62, -0.5], [-0.74, -0.86], [-0.62, -1.02]], belly: 0.02 };
     const br = Math.sin(time * 2.4 + c.id) * 0.008, v = Math.abs(c.vx);
@@ -90,10 +141,12 @@
     circle(x, o.tail[2][0], o.tail[2][1], 0.05); x.fillStyle = f.dark; x.fill();
     x.save(); const a = bodyPath(x, o); x.fillStyle = f.base; x.fill(); x.clip(); x.translate((o.hip[0] + o.sh[0]) / 2, (o.hip[1] + o.sh[1]) / 2); x.rotate(a);
     if (img[f.img].width) x.drawImage(img[f.img], -0.62, -0.31, 1.24, 0.62);
-    const g = x.createLinearGradient(0, -0.25, 0, 0.25); g.addColorStop(0, 'rgba(255,255,255,.12)'); g.addColorStop(0.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,5,0,.45)'); x.fillStyle = g; x.fillRect(-0.7, -0.35, 1.4, 0.7); x.restore();
+    const g = x.createLinearGradient(0, -0.25, 0, 0.25); g.addColorStop(0, 'rgba(255,255,255,.12)'); g.addColorStop(0.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,5,0,.45)'); x.fillStyle = g; x.fillRect(-0.7, -0.35, 1.4, 0.7);
+    const Lt = opt.light; if (Lt) { x.rotate(-a); const edge = (col, s, k) => { if (k < 0.04) return; const q = x.createLinearGradient(0.5 * s * c.face, -0.42, -0.2 * s * c.face, 0.16); q.addColorStop(0, col); q.addColorStop(0.55, col + '59'); q.addColorStop(1, col + '00'); x.save(); x.globalAlpha *= k * 0.75; x.fillStyle = q; x.fillRect(-0.75, -0.6, 1.5, 0.75); x.restore(); }; edge(Lt.col, Lt.side || 1, Lt.k * 0.6); edge('#ffb84a', Lt.ws, Lt.warm * 0.8); } x.restore();
     if (legs.length) { limb(legs[1]); limb(legs[3]); if (o.claw > 0.4) { x.strokeStyle = '#fff'; x.lineWidth = 0.025; for (let i = -1; i < 2; i++) { x.beginPath(); x.moveTo(legs[3][4] + 0.08, legs[3][5] + i * 0.035); x.lineTo(legs[3][4] + 0.16, legs[3][5] + 0.03 + i * 0.045); x.stroke(); } } }
     if (opt.scarf) { x.strokeStyle = CREAM; x.lineWidth = 0.17; x.beginPath(); const nx = (o.sh[0] + o.head[0]) / 2, ny = (o.sh[1] + o.head[1]) / 2 + 0.05; x.moveTo(nx - 0.12, ny - 0.02); x.quadraticCurveTo(nx, ny + 0.1, nx + 0.13, ny + 0.03); x.stroke(); x.strokeStyle = opt.scarf[0]; x.lineWidth = 0.12; x.stroke(); }
-    const h = heads[c.id]; if (h) { const hh = f.hs * 1.2, hw = hh * h.width / h.height; x.translate(o.head[0], o.head[1]); x.rotate(o.ha + clamp((c.vy || 0) * 0.03, -0.2, 0.2) * (c.st === 'air' ? 1 : 0)); x.scale(-1, 1); x.drawImage(h, -hw / 2, -hh * 0.56, hw, hh); }
+    const face = heads[c.id], h = face && (face[mood(c, time, opt)] || face); if (h) { const hh = f.hs * 1.2, hw = hh * h.width / h.height; x.translate(o.head[0], o.head[1]); x.rotate(o.ha + clamp((c.vy || 0) * 0.03, -0.2, 0.2) * (c.st === 'air' ? 1 : 0)); x.scale(-1, 1); x.drawImage(h, -hw / 2, -hh * 0.56, hw, hh);
+      if (Lt) { const A = x.globalAlpha, edge = (col, s, k) => { if (k < 0.04) return; x.globalAlpha = A * k; x.drawImage(litHead(c.id, col, s * c.face > 0 ? -1 : 1), -hw / 2, -hh * 0.56, hw, hh); }; edge(Lt.col, 1, Lt.k * (0.5 + Lt.side / 2)); edge(Lt.col, -1, Lt.k * (0.5 - Lt.side / 2)); edge('#ffb84a', Lt.ws, Lt.warm); x.globalAlpha = A; } }
     x.restore();
     return [c.x + c.face * ((o.sh[0] + o.head[0]) / 2 - 0.1), c.y + (o.sh[1] + o.head[1]) / 2 + 0.03];
   }
@@ -119,9 +172,9 @@
   const star8 = (x, a, b, r, k = 0.62) => { x.beginPath(); for (let i = 0; i < 16; i++) { const q = i % 2 ? r * k : r, t = i / 16 * TAU - Math.PI / 2; x.lineTo(a + Math.cos(t) * q, b + Math.sin(t) * q); } x.closePath(); };
   const star5 = (x, a, b, r) => { x.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.42 : r, t = i / 10 * TAU - Math.PI / 2; x.lineTo(a + Math.cos(t) * q, b + Math.sin(t) * q); } x.closePath(); };
   const ogee = (x, a, b, w, h) => { x.beginPath(); x.moveTo(a - w / 2, b); x.lineTo(a - w / 2, b - h * 0.55); x.bezierCurveTo(a - w / 2, b - h * 0.85, a - w * 0.08, b - h * 0.85, a, b - h); x.bezierCurveTo(a + w * 0.08, b - h * 0.85, a + w / 2, b - h * 0.85, a + w / 2, b - h * 0.55); x.lineTo(a + w / 2, b); x.closePath(); };
-  function skyline(x, seed, x0, x1, base, k) { // Stroud: wool mills with tall chimneys, gabled Cotswold roofs, a spire, and the hills of the five valleys
+  function skyline(x, seed, x0, x1, base, k, lamps) { // Stroud: wool mills with tall chimneys, gabled Cotswold roofs, a spire, and the hills of the five valleys
     const r = rng(seed), ink = x.fillStyle, a0 = x.globalAlpha; x.globalAlpha = a0 * 0.55; x.beginPath(); x.moveTo(x0, base); for (let a = x0, i = 0; a <= x1 + 2.6; a += 2.6, i++) x.quadraticCurveTo(a + 1.3, base - k * (1.5 + r() * 0.9), a + 2.6, base - k * (0.75 + r() * 0.3)); x.lineTo(x1 + 5, base); x.closePath(); x.fill(); x.globalAlpha = a0;
-    const win = (a, b, w, h) => { x.save(); x.fillStyle = '#ffd98a'; x.globalAlpha = a0 * 0.75; x.fillRect(a, b, w, h); x.restore(); };
+    const win = (a, b, w, h) => { x.save(); x.fillStyle = '#ffd98a'; x.globalAlpha = a0 * 0.75; x.fillRect(a, b, w, h); if (lamps) shine(x, a + w / 2, b + h / 2, 0.3, '#ffc860', 0.8); x.restore(); };
     for (let a = x0; a < x1;) {
       const t = r(), w = 0.7 + r() * 0.5;
       if (t < 0.34) { fir(x, a + w / 2, base, k * (0.9 + r() * 0.9)); a += w * 0.75; }
@@ -169,13 +222,19 @@
     x.globalAlpha = 0.09; x.fillStyle = A.ink; [[-.3, -.2, .22], [.25, .1, .3], [-.1, .45, .16]].forEach(([a, b, c]) => { circle(x, mx + a * mr, my + b * mr, c * mr); x.fill(); }); x.globalAlpha = 1;
     const r = rng(seed); x.fillStyle = '#fff4d8'; for (let i = 0; i < 40; i++) { x.globalAlpha = 0.25 + r() * 0.6; circle(x, x0 + r() * w, y0 + r() * h * 0.5, 0.012 + r() * 0.025); x.fill(); } x.globalAlpha = 1;
   }
-  function paintRoom(x, i, lv, view) { // the still parts of a room, painted once
+  // The room is a toy theatre: sky at the back, two rows of hills, then the stage. Each is its own sheet, so they can slide.
+  function paintBack(x, i, n) {
+    const A = act(i); if (n === 0) { sky(x, A, -1, 0, 12, 10, i + 5, moonOf(i)); grain(x, 0.35); return; }
+    x.globalAlpha = n === 1 ? 0.5 : 0.62; x.fillStyle = A.sky[2 - n]; if (n === 1) skyline(x, i * 31 + 7, -1.2, 11, 10, 2.1, 1); else skyline(x, i * 57 + 3, -1.2, 11, 10, 1.2, 1); x.globalAlpha = 1; grain(x, 0.7);
+  }
+  function paintRoom(x, i, lv, view, front) { // the still parts of a room, painted once. front: leave the window open
     const A = act(i), r = rng(i * 977 + 13), [vx, vy, vw, vh] = view;
     x.fillStyle = A.wall; x.fillRect(vx, vy, vw, vh);
     x.save(); x.strokeStyle = A.rim; x.lineWidth = 0.025; x.globalAlpha = 0.1; for (let a = Math.floor(vx / 1.4) - 1; a * 1.4 < vx + vw + 1; a++) for (let b = Math.floor(vy / 1.4) - 1; b * 1.4 < vy + vh + 1; b++) { star8(x, a * 1.4, b * 1.4, 0.6); x.stroke(); star8(x, a * 1.4 + 0.7, b * 1.4 + 0.7, 0.2); x.stroke(); } x.restore();
     x.save(); x.beginPath(); x.rect(0, 0, 10, 10); x.clip();
-    sky(x, A, 0, 0, 10, 10, i + 5, [2 + r() * 6, 2 + r() * 1.6, i === 11 ? 0.01 : 0.9 + r() * 0.5]);
-    x.fillStyle = A.sky[1]; x.globalAlpha = 0.5; skyline(x, i * 31 + 7, -0.5, 10.5, 10, 2.1); x.globalAlpha = 0.62; x.fillStyle = A.sky[0]; skyline(x, i * 57 + 3, -0.5, 10.5, 10, 1.2); x.globalAlpha = 1;
+    r(); r(); if (i !== 11) r(); if (front) x.clearRect(0, 0, 10, 10); else {
+    sky(x, A, 0, 0, 10, 10, i + 5, moonOf(i));
+    x.fillStyle = A.sky[1]; x.globalAlpha = 0.5; skyline(x, i * 31 + 7, -0.5, 10.5, 10, 2.1); x.globalAlpha = 0.62; x.fillStyle = A.sky[0]; skyline(x, i * 57 + 3, -0.5, 10.5, 10, 1.2); x.globalAlpha = 1; }
     if (opt.clear) { x.fillStyle = A.sky[2]; x.globalAlpha = 0.72; x.fillRect(0, 0, 10, 10); x.globalAlpha = 1; }
     // window lattice, garlands and lamps
     x.strokeStyle = A.ink; x.globalAlpha = 0.2; x.lineWidth = 0.06; for (const c of [2.5, 5, 7.5]) { x.beginPath(); x.moveTo(c, 0); x.lineTo(c, 10); x.stroke(); } x.globalAlpha = 1;
@@ -192,6 +251,7 @@
     // frame: scalloped paper all the way round
     x.fillStyle = A.ink; const T = 0.22; x.fillRect(-T, -T, 10 + 2 * T, T); x.fillRect(-T, 10, 10 + 2 * T, T); x.fillRect(-T, 0, T, 10); x.fillRect(10, 0, T, 10);
     for (let a = 0.25; a < 10; a += 0.5) { circle(x, a, 0, 0.12); x.fill(); circle(x, a, -T, 0.2); x.fill(); circle(x, a, 10 + T, 0.2); x.fill(); circle(x, -T, a, 0.2); x.fill(); circle(x, 10 + T, a, 0.2); x.fill(); }
+    if (front) grain(x, 0.6);
   }
   // just the solid floors and walls, for the builder's icons
   function paintTiles(x, i, lv) { const A = act(i), r = rng(5); for (let q = 0; q < 5; q++) for (let c = 0; c < 10; c++) { if (lv.rows[q][c] === '=') slab(x, c, q, A, lv, r); if (lv.rows[q][c] === '#') { x.fillStyle = A.ink; x.fillRect(c, 2 * q, 1, 2); ogee(x, c + 0.5, 2 * q + 1.6, 0.5, 1.2); x.fillStyle = A.sky[2]; x.fill(); } } }
@@ -203,7 +263,7 @@
   function string(x, p, g, col, lit, time) { // fairy lights tie each plate to its gate
     const ax = p.c + 0.5, ay = fy(p.r) + 0.12, bx = g.c + 0.5, by = 2 * g.r + 0.1, n = Math.max(6, Math.round(Math.hypot(bx - ax, by - ay) * 2.2)), sag = 0.5;
     const P = t => [lerp(ax, bx, t), lerp(ay, by, t) + Math.sin(t * Math.PI) * sag]; x.lineWidth = 0.025; x.strokeStyle = 'rgba(0,0,0,.55)'; x.beginPath(); for (let i = 0; i <= 24; i++) x.lineTo(...P(i / 24)); x.stroke();
-    for (let i = 1; i < n; i++) { const [a, b] = P(i / n); if (lit) { x.globalAlpha = 0.3; x.fillStyle = col; circle(x, a, b + 0.05, 0.16); x.fill(); x.globalAlpha = 1; } circle(x, a, b + 0.05, 0.06); x.fillStyle = lit && (Math.floor(time * 6) + i) % 4 ? '#fff' : col; x.globalAlpha = lit ? 1 : 0.55; x.fill(); x.globalAlpha = 1; }
+    for (let i = 1; i < n; i++) { const [a, b] = P(i / n); if (lit) opt.plain ? glow(x, a, b + 0.05, 0.22, col, 0.6) : shine(x, a, b + 0.05, 0.36, col, 0.6 + Math.sin(time * 5 + i * 2) * 0.15); circle(x, a, b + 0.05, 0.06); x.fillStyle = lit && (Math.floor(time * 6) + i) % 4 ? '#fff' : col; x.globalAlpha = lit ? 1 : 0.55; x.fill(); x.globalAlpha = 1; }
   }
   function soldier(x, g, time, wu) {
     const k = g.king ? 1.16 : 1, w = g.st === 'wind' ? clamp(g.tm / (wu - 8), 0, 1) : 0, s = g.st === 'strike' ? clamp(g.tm / 4, 0, 1) : 0, d = g.st === 'dead' ? ease(clamp(g.tm / 18, 0, 1)) : 0, A = x.globalAlpha;
@@ -244,7 +304,7 @@
     for (const p of w.plates) for (const g of w.gates) if (g.id === p.opens) string(x, p, g, LINK[g.id], p.down || g.perma, time);
     for (const d of O.doors || []) {
       const X = d.c + 0.5, y = fy(d.r); x.fillStyle = A.ink; ogee(x, X, y, 1.08, 1.62); x.fill(); const g = x.createLinearGradient(0, y - 1.4, 0, y); g.addColorStop(0, '#fff8df'); g.addColorStop(1, '#ffb84a'); ogee(x, X, y, 0.78, 1.36); x.fillStyle = g; x.fill();
-      x.globalAlpha = 0.2 + Math.sin(time * 2) * 0.05; circle(x, X, y - 0.6, 1.1); x.fillStyle = '#ffe9a8'; x.fill(); x.globalAlpha = 1; x.strokeStyle = '#1f7a4d'; x.lineWidth = 0.09; circle(x, X, y - 1.0, 0.17); x.stroke(); circle(x, X, y - 0.83, 0.055); x.fillStyle = '#e2342d'; x.fill();
+      if (opt.plain) glow(x, X, y - 0.6, 1.4, '#ffe9a8', 0.4); else { shine(x, X, y - 0.65, 2, '#ff9a3c', 0.55 + Math.sin(time * 2) * 0.05); shine(x, X, y + 0.02, 1.3, '#ffd98a', 0.6, 0.16); } x.strokeStyle = '#1f7a4d'; x.lineWidth = 0.09; circle(x, X, y - 1.0, 0.17); x.stroke(); circle(x, X, y - 0.83, 0.055); x.fillStyle = '#e2342d'; x.fill();
     }
     for (let q = 0; q < 5; q++) for (let c = 0; c < 10; c++) {
       const ch = at(w, c, q), y = fy(q);
@@ -266,14 +326,22 @@
     for (const b of O.bales || []) { const X = b.c + 0.5, y = fy(b.r), c = w.cats.find(q => q && q.st !== 'out' && Math.abs(q.x - X) < 0.6 && Math.abs(q.y - y) < 0.3), h = c ? 0.3 : 0.42; x.fillStyle = A.ink; x.fillRect(X - 0.5, y - h - 0.04, 1, h + 0.04); x.fillStyle = '#f3e7cc'; for (let k = 0; k < 5; k++) { circle(x, X - 0.36 + k * 0.18, y - h + 0.06, 0.12); x.fill(); } x.fillRect(X - 0.46, y - h + 0.06, 0.92, h - 0.06); x.strokeStyle = '#c9b48c'; x.lineWidth = 0.03; x.beginPath(); for (let k = 0; k < 4; k++) { x.moveTo(X - 0.38 + k * 0.22, y - h + 0.1); x.quadraticCurveTo(X - 0.26 + k * 0.22, y - h / 2, X - 0.38 + k * 0.22, y - 0.05); } x.stroke(); x.fillStyle = '#d3202f'; for (const a of [-0.26, 0.2]) x.fillRect(X + a, y - h - 0.02, 0.07, h + 0.02); }
     if (opt.clear) { x.lineWidth = 0.07; x.setLineDash([0.2, 0.14]); for (const [c, r, h] of [...(O.spikes || []).map(s => [s[0], s[1], 0.6]), ...(O.jaws || []).map(j => [j.c, j.r, 1.65])]) { x.strokeStyle = '#000'; x.strokeRect(c + 0.05, fy(r) - h, 0.9, h); x.lineDashOffset = 0.17; x.strokeStyle = '#ffe600'; x.strokeRect(c + 0.05, fy(r) - h, 0.9, h); x.lineDashOffset = 0; } x.setLineDash([]); }
     for (const b of w.baubles) if (b.on) bauble(x, b.x, fy(b.r) - 0.24);
-    if (O.yarn && !w.yarn) { const [c, r] = O.yarn, y = fy(r) - 0.36 + Math.sin(time * 2.5) * 0.05; x.globalAlpha = 0.35; circle(x, c + 0.5, y, 0.36); x.fillStyle = '#fff'; x.fill(); x.globalAlpha = 1; if (i > 12) poop(x, c + 0.5, y, 0.23, time + 1); else yarn(x, c + 0.5, y, 0.21, YARN[i]); }
+    if (O.yarn && !w.yarn) { const [c, r] = O.yarn, y = fy(r) - 0.36 + Math.sin(time * 2.5) * 0.05; opt.plain ? glow(x, c + 0.5, y, 0.5, '#ffffff', 0.5) : shine(x, c + 0.5, y, 0.72, i > 12 ? '#ffc93c' : YARN[i], 0.65 + Math.sin(time * 2.5) * 0.12); if (i > 12) poop(x, c + 0.5, y, 0.23, time + 1); else yarn(x, c + 0.5, y, 0.21, YARN[i]); }
+    if (!opt.plain) { for (const g of w.guards) if (g.st !== 'dead') shadow(x, w, g.x, fy(g.r), 0.7); for (const b of w.baubles) if (b.on) shadow(x, w, b.x, fy(b.r), 0.45); }
     for (const g of w.guards) soldier(x, g, time, S.windUp(w));
     for (const f of w.fallers) if (!f.dead) f.k === 'bauble' ? bauble(x, f.x, f.y - 0.2) : plank(x, f.x - 0.5, f.y, A, Math.sin(f.y * 3) * 0.04);
     o.cats(x);
     if (w.boss) yulePaw(x, w.boss, time, A, S.bossLead(w));
   }
+  // The curtain, in Stroudwater Scarlet with a gold fringe. shut runs from 0 (open) to 1 (closed).
+  let cloth; function curtain(x, shut) {
+    if (shut <= 0.001) return; if (!cloth) { cloth = sheet(420, 800); const g = cloth.getContext('2d'); g.scale(80, 80); g.fillStyle = '#b3182b'; g.beginPath(); g.moveTo(0, 0); g.lineTo(5.15, 0); g.lineTo(5.15, 9.7); for (let k = 9; k >= 0; k--) g.quadraticCurveTo(k * 0.515 + 0.26, 10.05, k * 0.515, 9.7); g.fill(); g.globalCompositeOperation = 'source-atop';
+      for (let k = 0; k < 10; k++) { const a = k * 0.515, q = g.createLinearGradient(a, 0, a + 0.515, 0); q.addColorStop(0, 'rgba(30,0,10,.72)'); q.addColorStop(0.35, 'rgba(255,120,100,.3)'); q.addColorStop(0.6, 'rgba(160,20,35,0)'); q.addColorStop(1, 'rgba(30,0,10,.72)'); g.fillStyle = q; g.fillRect(a, 0, 0.52, 10); }
+      const v = g.createLinearGradient(0, 0, 0, 10); v.addColorStop(0, 'rgba(20,0,10,.6)'); v.addColorStop(0.25, 'rgba(20,0,10,0)'); v.addColorStop(1, 'rgba(20,0,10,.35)'); g.fillStyle = v; g.fillRect(0, 0, 6, 10); g.fillStyle = '#e79a1c'; g.fillRect(0, 9.28, 6, 0.1); g.fillRect(5.03, 0, 0.12, 10); g.fillStyle = '#ffd95e'; for (let a = 0.04; a < 5.2; a += 0.1) g.fillRect(a, 9.38, 0.05, 0.6); grain(g, 0.9); }
+    const W = lerp(0.35, 5.15, shut) * Math.min(1, shut * 12); for (const f of [0, 1]) { x.save(); if (f) { x.translate(10, 0); x.scale(-1, 1); } glow(x, W, 5, 0.5, '#0a0410', 0.7 * (1 - shut), 7); x.drawImage(cloth, 0, 0, W, 10); x.restore(); }
+  }
   const plank = (x, c, y, A, tilt) => { x.save(); x.translate(c + 0.5, y + 0.1); x.rotate(tilt * 2); x.fillStyle = A.ink; x.fillRect(-0.49, -0.11, 0.98, 0.24); x.fillStyle = '#c98445'; x.fillRect(-0.46, -0.1, 0.92, 0.17); x.fillStyle = '#8a5122'; x.fillRect(-0.46, -0.02, 0.92, 0.03); for (const a of [-0.38, 0.34]) { circle(x, a, -0.05, 0.025); x.fill(); } x.fillStyle = A.ink; x.beginPath(); x.moveTo(0.02, -0.11); x.lineTo(0.09, 0); x.lineTo(0.04, 0.08); x.lineTo(0, 0); x.fill(); x.restore(); };
   const bauble = (x, a, b) => { circle(x, a, b, 0.25); x.fillStyle = CREAM; x.fill(); const g = x.createRadialGradient(a - 0.07, b - 0.08, 0.02, a, b, 0.22); g.addColorStop(0, '#ffd0d0'); g.addColorStop(0.3, '#f0383f'); g.addColorStop(1, '#8f0f22'); circle(x, a, b, 0.21); x.fillStyle = g; x.fill(); x.fillStyle = '#ffc93c'; x.fillRect(a - 0.05, b - 0.28, 0.1, 0.08); };
   const yarn = (x, a, b, r, col) => { circle(x, a, b, r * 1.17); x.fillStyle = CREAM; x.fill(); circle(x, a, b, r); x.fillStyle = col; x.fill(); x.strokeStyle = 'rgba(40,0,20,.35)'; x.lineWidth = r * 0.12; for (const k of [-0.5, 0, 0.5]) { x.beginPath(); x.ellipse(a, b, r * 0.95, r * 0.4, 0.7 + k, 0, Math.PI); x.stroke(); } };
-  root.Art = { load, poop, paintTiles, opt, hats, HATS, dress, portrait, act, YARN, CREAM, LINK, img, heads, drawCat, Scarf, paintRoom, drawRoom, sky, skyline, fir, dome, ogee, star5, star8, circle, yarn, yuleCat, tiara, heart, GOLD, SILVER, lerp, clamp, ease, rng };
+  root.Art = { load, poop, paintTiles, opt, hats, HATS, dress, portrait, act, YARN, CREAM, LINK, img, heads, drawCat, shadow, lightAt, glow, shine, curtain, moonOf, paintBack, Scarf, paintRoom, drawRoom, sky, skyline, fir, dome, ogee, star5, star8, circle, yarn, yuleCat, tiara, heart, GOLD, SILVER, lerp, clamp, ease, rng };
 })(self);

@@ -68,7 +68,7 @@ self.Toybox = function (G) {
   const TOOLS = [['=', 'Floor'], ['~', 'Loose'], ['%', 'Cracked'], ['m', 'Beam'], ['i', 'Ice'], ['>', 'Belt'], ['#', 'Wall'], ['L', 'Luna'], ['M', 'Moon'], ['d', 'Door'], ['y', 'Poop'], ['p', 'Bell'], ['P', 'Big bell'], ['x', 'Gate'], ['b', 'Bale'], ['k', 'Icicles'], ['j', 'Teeth'], ['s', 'Soldier'], ['u', 'Bauble'], ['0', 'Rub out']];
   const CYCLE = { p: Code.PLATE, P: Code.HEAVY, x: Code.GATE, j: 'jJ', '>': '><' }, isTile = t => '=~%mi>#'.includes(t);
   let d = null, tool = '=', undo = [], world = null, icons = null, paintOn = 0, last = -1;
-  const keep = () => { save.draft = Code.encode(d); store(); }, refresh = () => { world = Sim.createWorld(Code.level(d)); G.paintStill(world.lv, 15); };
+  const keep = () => { save.draft = Code.encode(d); store(); }, refresh = () => { world = Sim.createWorld(Code.level(d)); G.paintStill(world.lv, 15, true); };
   function makeIcons() { // each tool pictured with the game's own drawing code
     icons = {}; for (const [t] of TOOLS) { if (t === '0') continue; const q = { g: ' '.repeat(50), o: {} }; if (isTile(t)) q.g = q.g.slice(0, 24) + t + q.g.slice(25); else { q.g = q.g.slice(0, 24) + '=' + q.g.slice(25); q.o[24] = t; }
       const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 96; const k = t === '#' ? 44 : 50, w = Sim.createWorld(Code.level(q)); g.scale(k, k); g.translate(-4.5 + 48 / k, -6 + 88 / k); const A = Art.act(15); g.fillStyle = A.sky[1]; g.fillRect(0, 0, 10, 10); Art.paintTiles(g, 15, w.lv); Art.drawRoom(g, w, 15, 0, { cats: x => w.cats.forEach(p => p && Art.drawCat(x, p, 0)) }); icons[t] = c.toDataURL(); }
