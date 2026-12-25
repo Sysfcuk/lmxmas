@@ -47,7 +47,7 @@
     { name: 'What falls down', traps: [[3, 3, 'cannot get out of there. Rewind, and leap the gap', 'b', 'is shut in. Bring the other cat round to beat the soldier, and it opens']], luna: [0, 1], moon: [1, 1],
       rows: ['          ', '===~===== ', '==# # ====', '==#=====%=', '=========='],
       objs: { doors: [{ c: 1, r: 4 }], yarn: [9, 4], plates: [{ c: 3, r: 3, opens: 'a' }], gates: [{ id: 'a', c: 6, r: 1 }, { id: 'b', c: 4, r: 3 }], guards: [{ c: 7, r: 2, face: 1, opens: 'b' }], jaws: [{ c: 4, r: 4 }, { c: 6, r: 4, ph: 1.1 }] },
-      hints: [[0, 'Nobody can reach that plate. A falling board could', 1], [0, 'The way out is open. Go right', 3], [3.9, 'Go right, and down to the soldier', 1], [5, 'Only Moon can break the cracked floor. Bring her round', 3, 0], [5, 'Stand on the cracked floor and tap ▲', 3, 1], [0, 'Watch the teeth, then run. The door is on the left', 4]],
+      hints: [[0, 'Run over the loose board without stopping. It will fall and press the button for you', 1], [0, 'The way out is open. Go right', 3], [3.9, 'Go right, and down to the soldier', 1], [5, 'Only Moon can break the cracked floor. Bring her round', 3, 0], [5, 'Stand on the cracked floor and tap ▲', 3, 1], [0, 'Watch the teeth, then run. The door is on the left', 4]],
       memory: 'Someone opened the treats.' },
     { name: 'Duet', luna: [3, 4], moon: [6, 4], split: 1,
       rows: ['          ', ' ======== ', '====  ====', ' ======== ', '=========='],
