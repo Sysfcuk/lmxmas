@@ -1,9 +1,11 @@
-// levels.js: the twelve hours. Each room is five floors of ten cells.
+// levels.js: the twelve hours, and one more. Each room is five floors of ten cells.
 //   =  floor          ~  loose floor (falls soon after it is stepped on)
 //   #  wall           %  cracked floor (Moon breaks it by landing on it)
 //   m  moonbeam (only Luna can walk on it)       space  nothing
 // Objects sit on a cell [column, floor], floor 0 is the top one.
 (function (root) {
+  // time to beat for the third crown, in seconds, rewinding included
+  const PAR = [20, 35, 25, 45, 45, 25, 35, 55, 35, 45, 60, 45, 60];
   const LEVELS = [
     { name: 'The unwrapping room', luna: [0, 4],
       rows: ['          ', '========  ', ' ===   ===', '=======   ', '====  ===='],
@@ -68,6 +70,12 @@
       rows: ['          ', '          ', '    ==    ', '  ==  ==  ', '=========='],
       objs: {}, hints: [],
       memory: 'And everyone slept.' },
+    { name: 'The thirteenth hour', luna: [1, 4], moon: [0, 4], bonus: 1,
+      rows: ['          ', '=  ~~~~~==', '  ======  ', '  =mmm~ ==', '==~~~~===='],
+      objs: { doors: [{ c: 9, r: 1 }], yarn: [9, 3], plates: [{ c: 6, r: 3, opens: 'a' }, { c: 9, r: 4, heavy: 1, opens: 'b' }, { c: 3, r: 2, latch: 1, opens: 'b' }], gates: [{ id: 'a', c: 5, r: 4, close: 0.6 }, { id: 'b', c: 5, r: 2, close: 3 }] },
+      hints: [[0, 'An hour that is on no clock. Everything you know, twice over']],
+      memory: 'The Princesses of Stroud. Official portrait.' },
   ];
+  LEVELS.forEach((l, i) => { l.par = PAR[i]; });
   if (typeof module !== 'undefined') module.exports = LEVELS; else root.LEVELS = LEVELS;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -12,11 +12,13 @@
   const mirrorBits = b => (b & ~3) | (b & L ? R : 0) | (b & R ? L : 0);
 
   const newCat = (id, c, r) => ({ id, x: c + 0.5, y: fy(r), vx: 0, vy: 0, g: 26, st: 'ground', tm: 0, face: c < 5 ? 1 : -1,
-    bits: 0, dirT: 99, stepT: 0, buf: 0, coy: 0, cool: 0, top: fy(r), bx: 0, hr: 0, sx: 0, sy: 0, ph: 0, stalk: 0, idle: 0, sm: -1, echo: 0 });
+    bits: 0, dirT: 99, stepT: 0, buf: 0, coy: 0, cool: 0, top: fy(r), bx: 0, hr: 0, sx: 0, sy: 0, ph: 0, stalk: 0, idle: 0, sm: -1, echo: 0, swatT: 0 });
 
-  function createWorld(lv) {
+  // Gentle mode: the same rooms and the same solutions, with more time to find them.
+  const windUp = w => w.gentle ? 62 : 40, bossLead = w => Math.max(46, 92 - w.boss.anger * 14) + (w.gentle ? 44 : 0), looseFor = w => Math.round((w.lv.loose || 33) * (w.gentle ? 1.4 : 1));
+  function createWorld(lv, gentle) {
     const o = lv.objs || {};
-    const w = { t: 0, lv, grid: lv.rows.join('').split(''), loose: {}, fallers: [], cats: [null, null], ev: [], lost: 0, won: 0, yarn: 0,
+    const w = { t: 0, lv, gentle: gentle ? 1 : 0, grid: lv.rows.join('').split(''), loose: {}, fallers: [], cats: [null, null], ev: [], lost: 0, won: 0, yarn: 0,
       gates: (o.gates || []).map(g => ({ ...g, h: 0, perma: 0 })),
       plates: (o.plates || []).map(p => ({ ...p, down: 0, jam: 0 })),
       guards: (o.guards || []).map(g => ({ x: g.c + 0.5, home: g.c + 0.5, r: g.r, king: !!g.king, opens: g.opens, face: g.face || -1, st: 'idle', tm: 0, hp: g.king ? 1 : 2, turn: 0, cool: 0 })),
@@ -125,9 +127,10 @@
         if (press & P) {
           const foe = w.guards.find(g => g.st !== 'dead' && g.r === r && Math.abs(g.x - c.x) < 1.7);   // a swat turns towards trouble
           if (foe && !dir) c.face = foe.x > c.x ? 1 : -1;
-          c.st = 'swat'; c.tm = 0; c.vx = 0; emit(w, 'swat', c.x, c.y, { id: c.id }); return; }
+          c.st = 'swat'; c.tm = 0; c.vx = 0; c.swatT = 0; emit(w, 'swat', c.x, c.y, { id: c.id }); return; }
         if (press & D && !dir && !w.boss && tryHangDown(w, c)) return;   // at midnight, ▼ only ever means sit
         c.stalk = bits & D && dir ? 1 : 0;
+        if (c.swatT) c.swatT--;
         if (bits & D && !dir) { if (c.st !== 'sit') { c.st = 'sit'; c.tm = 0; } } else if (c.st === 'sit') { c.st = 'ground'; c.tm = 0; }
         if (press & (L | R) && Math.abs(c.vx) < 1) c.stepT = 16;                 // a tap is one careful step
         let want = 0, careful = true;
@@ -190,7 +193,7 @@
       if (c.tm >= 17) { c.st = 'ground'; c.tm = 0; c.y = fy(c.hr); c.x = c.bx + c.face * 0.36; c.top = c.y; c.vx = dir === c.face ? dir * 2 : 0; c.dirT = 20; }
     } else if (c.st === 'swat') {
       if (c.tm === 5) swatHit(w, c);
-      if (c.tm >= 17) { c.st = 'ground'; c.tm = 0; }
+      if (c.tm >= 17) { c.st = 'ground'; c.tm = 0; c.swatT = w.gentle ? 14 : 0; }
     }
   }
 
@@ -234,11 +237,11 @@
         g.turn = 0;
         if (d > 1.2) { const nx = g.x + f * 1.15 * DT; if (Math.abs(nx - g.home) < (g.king ? 0.9 : 1.3) && floorAt(w, nx + f * 0.3, g.r, MOON)) g.x = nx; }
         else if (!g.cool) { g.st = 'wind'; g.tm = 0; emit(w, 'wind', g.x, fy(g.r) - 1.2); }
-      } else if (g.st === 'wind' && g.tm >= 40) {
+      } else if (g.st === 'wind' && g.tm >= windUp(w)) {
         g.st = 'strike'; g.tm = 0;
         for (const k of w.cats) {
           if (!k || k.echo || k.st === 'out' || k.st === 'dead' || Math.abs(k.y - fy(g.r)) > 0.95 || (k.x - g.x) * g.face < 0 || Math.abs(k.x - g.x) > 1.5) continue;
-          if (k.st === 'swat' && (g.x - k.x) * k.face > 0) { g.st = 'stag'; emit(w, 'parry', (g.x + k.x) / 2, fy(g.r) - 0.7); }
+          if ((k.st === 'swat' || k.swatT) && (g.x - k.x) * k.face > 0) { g.st = 'stag'; emit(w, 'parry', (g.x + k.x) / 2, fy(g.r) - 0.7); }
           else die(w, k, 'guard');
         }
         if (g.st === 'strike') emit(w, 'whoosh', g.x, fy(g.r) - 0.7);
@@ -266,7 +269,7 @@
   }
   function bossStep(w, active) {
     const b = w.boss, c = w.cats[active]; b.tm++;
-    const lead = Math.max(46, 92 - b.anger * 14);
+    const lead = bossLead(w);
     if (b.st === 'aim') {
       if (b.tm < lead - 26) { b.x += (c.x - b.x) * 0.14; b.r = Math.min(4, Math.max(0, rowOf(c.y + 0.1))); }
       if (b.tm === lead - 26) emit(w, 'wind', b.x, 1);
@@ -317,10 +320,10 @@
       if (c.st === 'ground' || c.st === 'sit' || c.st === 'swat') touchLoose(w, Math.floor(c.x), rowOf(c.y + 0.1));
       if (!c.echo && c.st === 'ground') spikesAt(w, c, false);
       if (!c.echo && c.st !== 'out' && c.st !== 'dead') for (const j of w.lv.objs.jaws || [])
-        if (jawOpen(w, j) < 0.3 && rowOf(c.y) === j.r && Math.abs(j.c + 0.5 - c.x) < 0.4) die(w, c, 'jaws');
+        if (jawOpen(w, j) < (w.gentle ? 0.12 : 0.3) && rowOf(c.y) === j.r && Math.abs(j.c + 0.5 - c.x) < 0.4) die(w, c, 'jaws');
       if (c.st !== 'out' && w.lv.objs.yarn && !w.yarn) { const y = w.lv.objs.yarn; if (Math.abs(y[0] + 0.5 - c.x) < 0.6 && Math.abs(fy(y[1]) - c.y) < 0.95) { w.yarn = 1; emit(w, 'yarn', y[0] + 0.5, fy(y[1]) - 0.4); } }
     }
-    for (const k in w.loose) if (++w.loose[k] >= (w.lv.loose || 33)) {
+    for (const k in w.loose) if (++w.loose[k] >= looseFor(w)) {
       const c = k % COLS, r = Math.floor(k / COLS); delete w.loose[k]; w.grid[k] = ' ';
       w.fallers.push({ k: 'slab', x: c + 0.5, y: fy(r), vx: 0, vy: 1, r }); emit(w, 'crack', c + 0.5, fy(r));
     }
@@ -330,7 +333,7 @@
     }
     for (const g of w.gates) {
       const open = g.perma || w.plates.some(p => p.down && p.opens === g.id), h0 = g.h;
-      g.h = open ? Math.min(1, g.h + 0.07) : Math.max(0, g.h - 1 / (60 * (g.close || 3)));
+      g.h = open ? Math.min(1, g.h + 0.07) : Math.max(0, g.h - 1 / (60 * (g.close || 3) * (w.gentle ? 1.5 : 1)));
       if (h0 === 0 && g.h > 0) emit(w, 'gate', g.c + 0.5, fy(g.r)); if (h0 > 0 && g.h === 0) emit(w, 'gateshut', g.c + 0.5, fy(g.r));
     }
     fallersStep(w); if (!w.lost) guardsStep(w); if (w.boss && !w.lost && !w.won) bossStep(w, active);
@@ -341,16 +344,18 @@
 
   // A play-through of one room: world + both tapes + snapshots to rewind through.
   class Session {
-    constructor(lv) { this.lv = lv; this.w = createWorld(lv); this.tracks = [[], []]; this.snaps = [clone(this.w)]; this.active = lv.start ?? (lv.luna ? LUNA : MOON); }
-    tick(bits) { step(this.w, bits, this.active, this.tracks); if (this.w.t % 3 === 0) this.snaps[this.w.t / 3] = clone(this.w);
+    constructor(lv, gentle) { this.lv = lv; this.w = createWorld(lv, gentle); this.tracks = [[], []]; this.snaps = [clone(this.w)]; this.active = lv.start ?? (lv.luna ? LUNA : MOON); }
+    tick(bits) { this.snaps.length = Math.min(this.snaps.length, Math.floor(this.w.t / 3) + 1); step(this.w, bits, this.active, this.tracks); if (this.w.t % 3 === 0) this.snaps[this.w.t / 3] = clone(this.w);
       const c = this.w.cats[this.active], o = this.w.cats[1 - this.active];     // one cat home: hand over to the other, unless its tape is still playing
       if (c.st === 'out' && c.tm > 24 && o && o.st !== 'out' && o.idle) { this.swap(); this.w.ev.push({ k: 'swap', x: o.x, y: o.y }); }
       return this.w; }
     canSwap() { const o = this.w.cats[1 - this.active]; return !!(o && !this.lv.mirror && o.st !== 'out'); }
     swap() { if (!this.canSwap()) return false; this.active = 1 - this.active; const c = this.w.cats[this.active]; c.bits = 31; c.echo = 0; return true; }
-    rewindTo(t) { const i = Math.max(0, Math.min(Math.floor(t / 3), Math.floor(this.w.t / 3))); this.snaps.length = i + 1; this.w = clone(this.snaps[i]); return this.w.t; }
+    // Nothing is thrown away until time moves again, so an over-long rewind can be scrubbed forward.
+    rewindTo(t) { const i = Math.max(0, Math.min(Math.floor(t / 3), this.snaps.length - 1)); this.w = clone(this.snaps[i]); return this.w.t; }
+    last() { return (this.snaps.length - 1) * 3; }
     tapeEnd() { return Math.max(this.tracks[0].length, this.tracks[1].length); }
   }
-  const api = { COLS, ROWS, SLAB, L, R, U, D, P, LUNA, MOON, fy, rowOf, isFloor, at, jawOpen, createWorld, step, Session };
+  const api = { COLS, ROWS, SLAB, L, R, U, D, P, LUNA, MOON, fy, rowOf, isFloor, at, jawOpen, windUp, bossLead, createWorld, step, Session };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : globalThis);

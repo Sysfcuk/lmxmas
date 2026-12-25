@@ -20,4 +20,8 @@ for (const [i, lv] of LV.entries()) {
   console.log(`room ${String(i + 1).padStart(2)}  60 random cats: ${wins} got out, ${lost} were lost`);
 }
 { const s = new S.Session(LV[0]); for (let i = 0; i < 45; i++) s.tick(2); const x = s.w.cats[0].x; s.rewindTo(0); for (let i = 0; i < 45; i++) s.tick(2); assert.strictEqual(s.w.cats[0].x, x); }
-console.log('rewind is exact');
+{ const s = new S.Session(LV[0]); for (let i = 0; i < 120; i++) s.tick(2); const x = s.w.cats[0].x; s.rewindTo(30); s.rewindTo(120); assert.strictEqual(s.w.cats[0].x, x); s.rewindTo(30); s.tick(0); assert.strictEqual(s.last(), 30); }
+console.log('rewind is exact, and can be scrubbed forward until time moves');
+new Function('self', require('fs').readFileSync(__dirname + '/../js/demos.js', 'utf8'))(globalThis);
+LV.forEach((lv, i) => { const s = new S.Session(lv); for (const e of DEMOS[i]) if (e === 's') s.swap(); else if (e[0] === 'r') s.rewindTo(e[1]); else if (e[0] === 'a') s.active = e[1]; else for (let n = 0; n < e[1]; n++) s.tick(e[0]); assert(s.w.won, 'walkthrough ' + (i + 1)); });
+console.log('all', LV.length, 'walkthroughs reach the end');

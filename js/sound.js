@@ -1,7 +1,7 @@
 // sound.js: a music box and a foley table, all synthesised. The carols are public domain,
 // bent into a Persian-sounding scale by lowering the second and raising the third. They play backwards when time does.
 (function (root) {
-  let ac, out, mus, timer, tune, pos = 0, next = 0, dir = 1, muted = false;
+  let ac, out, mus, timer, tune, pos = 0, next = 0, dir = 1, fxOn = 1, musOn = 1;
   const f = (s, base = 329.63) => base * Math.pow(2, s / 12);
   const seq = (step, mel, bass) => ({ step, mel: mel.trim().split(/\s+/), bass: bass.trim().split(/\s+/) });
   const TUNES = [
@@ -19,8 +19,8 @@
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     const C = root.AudioContext || root.webkitAudioContext; if (!C) return;
-    ac = new C(); out = ac.createGain(); out.gain.value = muted ? 0 : 0.9; const k = ac.createDynamicsCompressor(); out.connect(k); k.connect(ac.destination);
-    mus = ac.createGain(); mus.gain.value = 0.34; mus.connect(out);
+    ac = new C(); out = ac.createGain(); out.gain.value = 0.9; const k = ac.createDynamicsCompressor(); out.connect(k); k.connect(ac.destination);
+    mus = ac.createGain(); mus.gain.value = musOn ? 0.34 : 0; mus.connect(out);
     const d = ac.createDelay(1), g = ac.createGain(); d.delayTime.value = 0.31; g.gain.value = 0.28; mus.connect(d); d.connect(g); g.connect(d); g.connect(out);
     timer = setInterval(pump, 40);
   }
@@ -48,10 +48,10 @@
     rewind: t => noise(t, 0.2, 0.12, 0.2, 800, 1.4, 'bandpass', 3000), bell: t => [1, 2.0, 2.76, 5.4].forEach((r, i) => osc('sine', 196 * r, t, 0.004, 0.4 / (i + 1), 3.2 / (i + 1))), purr: t => purr(t, 1.6) };
   function purr(t, d) { for (let i = 0; i < d * 24; i++) noise(t + i / 24, 0.008, 0.16, 0.022, 170, 1.2, 'lowpass'); }
   function meow(id) {
-    if (!ac) return; const t = ac.currentTime, b = id ? 430 : 640, d = id ? 0.42 : 0.34, o = ac.createOscillator(), f1 = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth';
+    if (!ac || !fxOn) return; const t = ac.currentTime, b = id ? 430 : 640, d = id ? 0.42 : 0.34, o = ac.createOscillator(), f1 = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth';
     o.frequency.setValueAtTime(b * 0.8, t); o.frequency.linearRampToValueAtTime(b * 1.25, t + d * 0.35); o.frequency.linearRampToValueAtTime(b * 0.72, t + d); f1.type = 'bandpass'; f1.Q.value = 3.5; f1.frequency.setValueAtTime(700, t); f1.frequency.linearRampToValueAtTime(1900, t + d * 0.4); f1.frequency.linearRampToValueAtTime(800, t + d);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.05); g.gain.linearRampToValueAtTime(0.0001, t + d); o.connect(f1); f1.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.02);
   }
-  root.Sound = { init, meow, fx: k => { if (ac && ac.state === 'running' && FX[k]) FX[k](ac.currentTime + 0.001); }, play: i => { const n = i < 0 ? null : TUNES[i]; if (n !== tune) { tune = n; pos = 0; } }, reverse: r => { dir = r ? -1 : 1; },
-    mute: m => { muted = m; if (out) out.gain.value = m ? 0 : 0.9; }, pause: p => { if (ac) p ? ac.suspend() : ac.resume(); } };
+  root.Sound = { init, meow, fx: k => { if (ac && fxOn && ac.state === 'running' && FX[k]) FX[k](ac.currentTime + 0.001); }, play: i => { const n = i < 0 ? null : TUNES[i]; if (n !== tune) { tune = n; pos = 0; } }, reverse: r => { dir = r ? -1 : 1; },
+    levels: (m, f) => { musOn = m; fxOn = f; if (mus) mus.gain.value = m ? 0.34 : 0; }, pause: p => { if (ac) p ? ac.suspend() : ac.resume(); } };
 })(self);

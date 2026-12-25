@@ -7,27 +7,28 @@
     { sky: ['#053437', '#12705f', '#5fb884', '#f2e3a0'], ink: '#02181a', wall: '#06282a', rim: '#d8f5cf' },
     { sky: ['#2a1056', '#8d2a72', '#f0665f', '#ffc79a'], ink: '#13051f', wall: '#210a35', rim: '#ffd0c8' },
     { sky: ['#070d2b', '#1b2f74', '#4d74c4', '#dbe9ff'], ink: '#04050f', wall: '#0a0f2a', rim: '#dbe9ff' }];
-  const act = i => ACTS[i === 11 ? 3 : Math.floor(i / 4)];
-  const YARN = ['#f04d3e', '#ffb52e', '#3fb68b', '#f7efe0', '#ff7fa0', '#4fa3e0', '#f58433', '#9ad05a', '#b57be0', '#ffd95e', '#e8384f', '#ffffff'];
+  const heart = (x, a, b, r) => { x.beginPath(); x.moveTo(a, b + r); x.bezierCurveTo(a - r * 1.7, b - r * 0.2, a - r * 0.8, b - r * 1.3, a, b - r * 0.4); x.bezierCurveTo(a + r * 0.8, b - r * 1.3, a + r * 1.7, b - r * 0.2, a, b + r); x.fill(); };
+  const act = i => ACTS[i >= 11 ? 3 : Math.floor(i / 4)];
+  const YARN = ['#f04d3e', '#ffb52e', '#3fb68b', '#f7efe0', '#ff7fa0', '#4fa3e0', '#f58433', '#9ad05a', '#b57be0', '#ffd95e', '#e8384f', '#ffffff', '#ffc93c'];
   const LINK = { a: '#ffd23f', b: '#ff6f8f', c: '#7fe3c4', d: '#9db7ff', k: '#ffd23f' };
   const CREAM = '#fff3dc';
   const FUR = [{ base: '#aaa49d', dark: '#211e1d', paw: '#cfc6b8', img: 'fur-luna', head: 'luna-front', hs: 0.74 }, { base: '#c58a49', dark: '#24120a', paw: '#d9a566', img: 'fur-moon', head: 'moon-side', hs: 0.76 }];
   const img = {}, heads = [];
   const load = () => Promise.all(['luna-front', 'moon-side', 'fur-luna', 'fur-moon', 'pair'].map(n => new Promise(res => {
-    const i = new Image(); i.onload = i.onerror = () => { img[n] = i; res(); }; i.src = 'img/' + n + '.webp'; }))).then(() => FUR.forEach((f, k) => heads[k] = bakeHead(img[f.head])));
-  function bakeHead(im) { // the cream edge left by the scissors
-    const h = 220, w = Math.round(im.width / im.height * h) || h, p = 12, c = document.createElement('canvas'), m = document.createElement('canvas');
+    const i = new Image(); i.onload = i.onerror = () => { img[n] = i; res(); }; i.src = 'img/' + n + '.webp'; }))).then(() => FUR.forEach((f, k) => heads[k] = bakeHead(img[f.head], k)));
+  function bakeHead(im, id) { // the cream edge left by the scissors
+    const h = 220, w = Math.round(im.width / im.height * h) || h, p = 24, c = document.createElement('canvas'), m = document.createElement('canvas');
     c.width = m.width = w + p * 2; c.height = m.height = h + p * 2;
     const g = m.getContext('2d'); g.drawImage(im, p, p, w, h); g.globalCompositeOperation = 'source-in'; g.fillStyle = CREAM; g.fillRect(0, 0, m.width, m.height);
     const x = c.getContext('2d'); for (let a = 0; a < 20; a++) x.drawImage(m, Math.cos(a / 20 * TAU) * 9, Math.sin(a / 20 * TAU) * 9);
-    x.drawImage(im, p, p, w, h); return c;
+    x.drawImage(im, p, p, w, h); id ? tiara(x, p + w * 0.45, p + h * 0.33, w * 0.5, -0.12, '#e2243c', GOLD) : tiara(x, p + w * 0.47, p + h * 0.33, w * 0.42, -0.04, '#2f7fe0', SILVER); return c;
   }
   const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
   const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => k * k * (3 - 2 * k);
   const circle = (x, a, b, r) => { x.beginPath(); x.arc(a, b, r, 0, TAU); };
 
   // ------------------------------------------------------------------ cats
-  function pose(c, time, sitting) {
+  function pose(c, time, sitting, still = 0, near = 0) {
     const o = { hip: [-0.3, -0.4], sh: [0.22, -0.44], hr: 0.2, sr: 0.17, head: [0.46, -0.72], ha: 0, paws: [[-0.36, 0], [-0.24, 0], [0.2, 0], [0.32, 0]], tail: [[-0.62, -0.5], [-0.74, -0.86], [-0.62, -1.02]], belly: 0.02 };
     const br = Math.sin(time * 2.4 + c.id) * 0.008, v = Math.abs(c.vx);
     if (c.st === 'ground' && v > 0.4) {
@@ -45,6 +46,8 @@
     } else if (sitting && c.st === 'ground') {
       o.hip = [-0.12, -0.24]; o.sh = [0.06, -0.48 + br]; o.hr = 0.25; o.sr = 0.17; o.head = [0.14, -0.83 + br]; o.paws = [[0.02, 0], [0.06, 0], [0.12, 0], [0.2, 0]];
       o.tail = [[-0.46, -0.04], [-0.66, -0.12], [-0.72, -0.3 + Math.sin(time * 1.7 + c.id * 2) * 0.08]];
+      const q = (still + c.id * 170) % 460, k = ease(clamp(Math.min(q - 280, 440 - q) / 14, 0, 1)); // now and then, a wash
+      if (near) { o.head[0] += 0.07; o.ha = 0.16 + Math.sin(time * 3) * 0.03; } else if (k) { const l = Math.sin(time * 9) * 0.05 * k; o.paws[3] = [lerp(0.2, 0.32, k), lerp(0, -0.62, k) + l]; o.head[1] += 0.05 * k; o.ha = (0.22 + l) * k; }
     } else if (c.st === 'air' || c.st === 'leap') {
       const u = clamp(c.vy / 6, -1, 1), a = c.st === 'leap' ? -1.05 : u * 0.42, ca = Math.cos(a), sa = Math.sin(a), rot = (x, y) => [x * ca - y * sa, -0.42 + x * sa + y * ca];
       o.hip = rot(-0.34, 0); o.sh = rot(0.28, 0); o.head = rot(0.52, -0.22);
@@ -70,11 +73,11 @@
     x.quadraticCurveTo(mx + n[0] * (o.hr + 0.02), my + n[1] * (o.hr + 0.02), sx + n[0] * o.sr, sy + n[1] * o.sr); x.closePath(); return a;
   }
   function drawCat(x, c, time, opt = {}) {
-    const f = FUR[c.id], o = pose(c, time, opt.sitting), legs = [];
+    const f = FUR[c.id], o = pose(c, time, opt.sitting, opt.still, opt.near), legs = [];
     o.paws.forEach((p, i) => { const j = i < 2 ? o.hip : o.sh, jx = j[0] + (i < 2 ? 0.0 : 0.04), jy = j[1] + 0.06, mx = (jx + p[0]) / 2 + (i < 2 ? -0.08 : 0.03), my = (jy + p[1]) / 2; legs.push([jx, jy, mx, my, p[0], p[1] - 0.045]); });
     const leg = l => { x.beginPath(); x.moveTo(l[0], l[1]); x.quadraticCurveTo(l[2], l[3], l[4], l[5]); x.lineTo(l[4] + 0.045, l[5]); };
     const tail = () => { x.beginPath(); x.moveTo(o.hip[0] - o.hr * 0.7, o.hip[1] - 0.02); x.bezierCurveTo(...o.tail[0], ...o.tail[1], ...o.tail[2]); };
-    x.save(); x.translate(c.x, c.y); x.scale(c.face * (opt.scale || 1), opt.scale || 1); x.globalAlpha *= opt.alpha ?? 1; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.save(); x.translate(c.x, c.y); const sq = opt.squash || 0; x.scale(c.face * (opt.scale || 1) * (1 + sq), (opt.scale || 1) * (1 - sq)); x.globalAlpha *= opt.alpha ?? 1; x.lineCap = 'round'; x.lineJoin = 'round';
     // the cut edge, all pieces at once, so the cat reads as one piece of paper
     x.strokeStyle = CREAM; x.lineWidth = 0.18; legs.forEach(l => { leg(l); x.stroke(); }); x.lineWidth = 0.17; tail(); x.stroke();
     bodyPath(x, o); x.lineWidth = 0.09; x.stroke();
@@ -87,7 +90,7 @@
     const g = x.createLinearGradient(0, -0.25, 0, 0.25); g.addColorStop(0, 'rgba(255,255,255,.12)'); g.addColorStop(0.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,5,0,.45)'); x.fillStyle = g; x.fillRect(-0.7, -0.35, 1.4, 0.7); x.restore();
     if (legs.length) { limb(legs[1]); limb(legs[3]); if (o.claw > 0.4) { x.strokeStyle = '#fff'; x.lineWidth = 0.025; for (let i = -1; i < 2; i++) { x.beginPath(); x.moveTo(legs[3][4] + 0.08, legs[3][5] + i * 0.035); x.lineTo(legs[3][4] + 0.16, legs[3][5] + 0.03 + i * 0.045); x.stroke(); } } }
     if (opt.scarf) { x.strokeStyle = CREAM; x.lineWidth = 0.17; x.beginPath(); const nx = (o.sh[0] + o.head[0]) / 2, ny = (o.sh[1] + o.head[1]) / 2 + 0.05; x.moveTo(nx - 0.12, ny - 0.02); x.quadraticCurveTo(nx, ny + 0.1, nx + 0.13, ny + 0.03); x.stroke(); x.strokeStyle = opt.scarf[0]; x.lineWidth = 0.12; x.stroke(); }
-    const h = heads[c.id]; if (h) { const hh = f.hs * 1.1, hw = hh * h.width / h.height; x.translate(o.head[0], o.head[1]); x.rotate(o.ha + clamp((c.vy || 0) * 0.03, -0.2, 0.2) * (c.st === 'air' ? 1 : 0)); x.scale(-1, 1); x.drawImage(h, -hw / 2, -hh * 0.56, hw, hh); }
+    const h = heads[c.id]; if (h) { const hh = f.hs * 1.2, hw = hh * h.width / h.height; x.translate(o.head[0], o.head[1]); x.rotate(o.ha + clamp((c.vy || 0) * 0.03, -0.2, 0.2) * (c.st === 'air' ? 1 : 0)); x.scale(-1, 1); x.drawImage(h, -hw / 2, -hh * 0.56, hw, hh); }
     x.restore();
     return [c.x + c.face * ((o.sh[0] + o.head[0]) / 2 - 0.1), c.y + (o.sh[1] + o.head[1]) / 2 + 0.03];
   }
@@ -113,9 +116,27 @@
   const star8 = (x, a, b, r, k = 0.62) => { x.beginPath(); for (let i = 0; i < 16; i++) { const q = i % 2 ? r * k : r, t = i / 16 * TAU - Math.PI / 2; x.lineTo(a + Math.cos(t) * q, b + Math.sin(t) * q); } x.closePath(); };
   const star5 = (x, a, b, r) => { x.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.42 : r, t = i / 10 * TAU - Math.PI / 2; x.lineTo(a + Math.cos(t) * q, b + Math.sin(t) * q); } x.closePath(); };
   const ogee = (x, a, b, w, h) => { x.beginPath(); x.moveTo(a - w / 2, b); x.lineTo(a - w / 2, b - h * 0.55); x.bezierCurveTo(a - w / 2, b - h * 0.85, a - w * 0.08, b - h * 0.85, a, b - h); x.bezierCurveTo(a + w * 0.08, b - h * 0.85, a + w / 2, b - h * 0.85, a + w / 2, b - h * 0.55); x.lineTo(a + w / 2, b); x.closePath(); };
-  function skyline(x, seed, x0, x1, base, k) { // a town that is half Isfahan, half Christmas market
-    const r = rng(seed); for (let a = x0; a < x1;) { const w = 0.6 + r() * 0.9, h = (0.8 + r() * 1.9) * k, t = r(); if (t < 0.4) fir(x, a + w / 2, base, h * 1.1); else { x.fillRect(a, base - h * 0.55, w, h * 0.55); if (t < 0.75) { dome(x, a + w / 2, base - h * 0.55, w, h * 0.7); x.fillRect(a + w / 2 - 0.02, base - h * 1.45, 0.04, h * 0.3); star5(x, a + w / 2, base - h * 1.5, 0.1); x.fill(); } else { x.beginPath(); x.moveTo(a - 0.1, base - h * 0.55); x.lineTo(a + w / 2, base - h); x.lineTo(a + w + 0.1, base - h * 0.55); x.fill(); } } a += w * 0.9; }
+  function skyline(x, seed, x0, x1, base, k) { // Stroud: wool mills with tall chimneys, gabled Cotswold roofs, a spire, and the hills of the five valleys
+    const r = rng(seed), ink = x.fillStyle, a0 = x.globalAlpha; x.globalAlpha = a0 * 0.55; x.beginPath(); x.moveTo(x0, base); for (let a = x0, i = 0; a <= x1 + 2.6; a += 2.6, i++) x.quadraticCurveTo(a + 1.3, base - k * (1.5 + r() * 0.9), a + 2.6, base - k * (0.75 + r() * 0.3)); x.lineTo(x1 + 5, base); x.closePath(); x.fill(); x.globalAlpha = a0;
+    const win = (a, b, w, h) => { x.save(); x.fillStyle = '#ffd98a'; x.globalAlpha = a0 * 0.75; x.fillRect(a, b, w, h); x.restore(); };
+    for (let a = x0; a < x1;) {
+      const t = r(), w = 0.7 + r() * 0.5;
+      if (t < 0.34) { fir(x, a + w / 2, base, k * (0.9 + r() * 0.9)); a += w * 0.75; }
+      else if (t < 0.52) { // a mill
+        const W = 1.9 + r() * 0.7, H = k * (0.75 + r() * 0.3), cx = a + W + 0.18, ch = H * 1.75; x.fillRect(a, base - H, W, H); x.beginPath(); x.moveTo(a - 0.05, base - H); x.lineTo(a + 0.25, base - H - 0.22 * k); x.lineTo(a + W - 0.25, base - H - 0.22 * k); x.lineTo(a + W + 0.05, base - H); x.fill();
+        x.beginPath(); x.moveTo(cx - 0.13, base); x.lineTo(cx - 0.075, base - ch); x.lineTo(cx + 0.075, base - ch); x.lineTo(cx + 0.13, base); x.fill(); x.fillRect(cx - 0.11, base - ch, 0.22, 0.07); x.save(); x.globalAlpha = a0 * 0.3; for (let i = 0; i < 4; i++) { circle(x, cx + 0.14 + i * 0.2, base - ch - 0.12 - i * 0.13, 0.08 + i * 0.045); x.fill(); } x.restore();
+        const n = Math.floor(W / 0.27), m = Math.max(2, Math.floor(H / 0.36)); for (let i = 0; i < n; i++) for (let q = 0; q < m; q++) if (r() < 0.55) win(a + 0.1 + i * (W - 0.1) / n, base - H + 0.12 + q * (H - 0.1) / m, 0.1, 0.15); a += W + 0.45;
+      } else if (t < 0.6) { const H = k * 0.7; x.fillRect(a, base - H, 0.5, H); x.beginPath(); x.moveTo(a - 0.04, base - H); x.lineTo(a + 0.25, base - H * 2.7); x.lineTo(a + 0.54, base - H); x.fill(); x.fillRect(a + 0.5, base - H * 0.6, 0.8, H * 0.6); star5(x, a + 0.25, base - H * 2.75, 0.09); x.fill(); a += 1.4; }
+      else { const H = k * (0.4 + r() * 0.35); x.fillRect(a, base - H, w, H); x.beginPath(); x.moveTo(a - 0.07, base - H); x.lineTo(a + w / 2, base - H - w * 0.62); x.lineTo(a + w + 0.07, base - H); x.fill(); x.fillRect(a + w * 0.7, base - H - w * 0.58, 0.14, w * 0.4); win(a + w / 2 - 0.05, base - H - w * 0.2, 0.1, 0.14); if (r() < 0.8) { win(a + w * 0.2, base - H * 0.75, 0.13, 0.17); win(a + w * 0.65, base - H * 0.75, 0.13, 0.17); } a += w * 0.96; }
+    } x.fillStyle = ink; x.globalAlpha = a0;
   }
+  // tiaras. They are princesses, after all.
+  function tiara(x, a, b, w, tilt, gem, metal) {
+    x.save(); x.translate(a, b); x.rotate(tilt); x.scale(w, w); x.beginPath(); x.moveTo(-0.5, 0.1); x.lineTo(-0.52, -0.14); x.quadraticCurveTo(-0.36, -0.05, -0.3, -0.3); x.quadraticCurveTo(-0.16, -0.1, 0, -0.56); x.quadraticCurveTo(0.16, -0.1, 0.3, -0.3); x.quadraticCurveTo(0.36, -0.05, 0.52, -0.14); x.lineTo(0.5, 0.1); x.quadraticCurveTo(0, -0.03, -0.5, 0.1); x.closePath();
+    x.lineJoin = 'round'; x.strokeStyle = CREAM; x.lineWidth = 0.14; x.stroke(); const g = x.createLinearGradient(0, -0.5, 0, 0.1); g.addColorStop(0, metal[0]); g.addColorStop(1, metal[1]); x.fillStyle = g; x.fill(); x.strokeStyle = metal[2]; x.lineWidth = 0.03; x.stroke();
+    for (const [p, q, r] of [[0, -0.2, 0.1], [-0.3, -0.1, 0.06], [0.3, -0.1, 0.06], [0, -0.56, 0.06], [-0.3, -0.31, 0.045], [0.3, -0.31, 0.045]]) { circle(x, p, q, r); x.fillStyle = gem; x.fill(); circle(x, p - r * 0.3, q - r * 0.3, r * 0.35); x.fillStyle = '#fff'; x.fill(); } x.restore();
+  }
+  const GOLD = ['#ffe9a0', '#e79a1c', '#8a5208'], SILVER = ['#ffffff', '#b9c7dc', '#5c6b86'];
   function sky(x, A, x0, y0, w, h, seed, moonAt) {
     const g = x.createLinearGradient(0, y0, 0, y0 + h); A.sky.forEach((c, i) => g.addColorStop([0, 0.4, 0.78, 1][i], c)); x.fillStyle = g; x.fillRect(x0, y0, w, h);
     const [mx, my, mr] = moonAt, q = x.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 3.4); q.addColorStop(0, 'rgba(255,240,205,.75)'); q.addColorStop(0.3, 'rgba(255,225,170,.28)'); q.addColorStop(1, 'rgba(255,220,160,0)'); x.fillStyle = q; x.fillRect(x0, y0, w, h);
@@ -156,10 +177,10 @@
     const P = t => [lerp(ax, bx, t), lerp(ay, by, t) + Math.sin(t * Math.PI) * sag]; x.lineWidth = 0.025; x.strokeStyle = 'rgba(0,0,0,.55)'; x.beginPath(); for (let i = 0; i <= 24; i++) x.lineTo(...P(i / 24)); x.stroke();
     for (let i = 1; i < n; i++) { const [a, b] = P(i / n); if (lit) { x.globalAlpha = 0.3; x.fillStyle = col; circle(x, a, b + 0.05, 0.16); x.fill(); x.globalAlpha = 1; } circle(x, a, b + 0.05, 0.06); x.fillStyle = lit && (Math.floor(time * 6) + i) % 4 ? '#fff' : col; x.globalAlpha = lit ? 1 : 0.55; x.fill(); x.globalAlpha = 1; }
   }
-  function soldier(x, g, time) {
-    const k = g.king ? 1.16 : 1, w = g.st === 'wind' ? clamp(g.tm / 32, 0, 1) : 0, s = g.st === 'strike' ? clamp(g.tm / 4, 0, 1) : 0, d = g.st === 'dead' ? ease(clamp(g.tm / 18, 0, 1)) : 0, A = x.globalAlpha;
+  function soldier(x, g, time, wu) {
+    const k = g.king ? 1.16 : 1, w = g.st === 'wind' ? clamp(g.tm / (wu - 8), 0, 1) : 0, s = g.st === 'strike' ? clamp(g.tm / 4, 0, 1) : 0, d = g.st === 'dead' ? ease(clamp(g.tm / 18, 0, 1)) : 0, A = x.globalAlpha;
     if (g.st === 'dead') x.globalAlpha = clamp(1.6 - g.tm / 70, 0.25, 1); x.save(); x.translate(g.x, fy(g.r)); x.scale(g.face * k, k); x.rotate(d * 1.5 * -1 + (g.st === 'stag' ? Math.sin(time * 14) * 0.07 - 0.12 : 0)); if (d) x.translate(0, -0.12 * d);
-    const R = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); }, coat = g.king ? '#7a1fa0' : '#d92b2b', step = Math.sin(time * 8) * (g.st === 'idle' ? 0.02 : 0);
+    const R = (c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); }, coat = g.king ? '#7a1fa0' : '#d3202f' /* Stroudwater Scarlet */, step = Math.sin(time * 8) * (g.st === 'idle' ? 0.02 : 0);
     x.strokeStyle = CREAM; x.lineWidth = 0.09; x.lineJoin = 'round'; x.strokeRect(-0.24, -1.28, 0.48, 1.26);
     R('#17131c', -0.22, -0.16, 0.19, 0.16); R('#17131c', 0.03, -0.16, 0.21, 0.16); R('#f7efe0', -0.2, -0.42 + step, 0.16, 0.28); R('#f7efe0', 0.04, -0.42 - step, 0.16, 0.28);
     R(coat, -0.25, -0.82, 0.5, 0.44); R('#ffc93c', -0.25, -0.5, 0.5, 0.06); for (let i = 0; i < 3; i++) R('#ffc93c', -0.03, -0.78 + i * 0.09, 0.06, 0.05); R('#ffc93c', -0.29, -0.84, 0.13, 0.06); R('#ffc93c', 0.16, -0.84, 0.13, 0.06);
@@ -167,7 +188,7 @@
     x.fillStyle = '#17131c'; for (const e of [-0.04, 0.11]) { circle(x, e, -1.05, 0.028); x.fill(); } R('#17131c', -0.08, -1.12, 0.1, 0.025); R('#17131c', 0.07, -1.12, 0.1, 0.025); circle(x, 0.2, -0.99, 0.045); x.fillStyle = '#e8735a'; x.fill();
     if (g.king) { x.fillStyle = '#ffc93c'; x.beginPath(); x.moveTo(-0.24, -1.12); [[-0.28, -1.42], [-0.12, -1.26], [0, -1.48], [0.12, -1.26], [0.28, -1.42], [0.24, -1.12]].forEach(p => x.lineTo(...p)); x.fill(); } else { R('#17131c', -0.2, -1.4, 0.4, 0.28); R('#ffc93c', -0.2, -1.16, 0.44, 0.045); star5(x, 0.04, -1.28, 0.075); x.fillStyle = '#ffc93c'; x.fill(); }
     x.save(); x.translate(0.18, -0.74); x.rotate(-0.4 - w * 1.7 + s * 2.35 + (g.st === 'strike' ? -1.3 : 0)); R(coat, -0.05, -0.05, 0.3, 0.11); circle(x, 0.28, 0, 0.055); x.fillStyle = '#f7efe0'; x.fill(); R('#ffc93c', 0.29, -0.1, 0.04, 0.2); x.fillStyle = '#e8f3ff'; x.beginPath(); x.moveTo(0.33, -0.035); x.quadraticCurveTo(0.7, -0.1, 0.98, 0.0); x.quadraticCurveTo(0.7, 0.03, 0.33, 0.035); x.fill();
-    if (g.st === 'wind' && g.tm > 24) { x.fillStyle = '#fff'; star8(x, 0.8, -0.04, 0.12 + 0.3 * Math.sin(clamp((g.tm - 24) / 16, 0, 1) * Math.PI), 0.25); x.fill(); } x.restore();
+    if (g.st === 'wind' && g.tm > wu - 16) { x.fillStyle = '#fff'; star8(x, 0.8, -0.04, 0.12 + 0.3 * Math.sin(clamp((g.tm - wu + 16) / 16, 0, 1) * Math.PI), 0.25); x.fill(); } x.restore();
     if (g.st === 'stag') for (let i = 0; i < 3; i++) { const a = time * 5 + i * TAU / 3; x.fillStyle = '#ffe27a'; star5(x, Math.cos(a) * 0.3, -1.5 + Math.sin(a) * 0.08, 0.075); x.fill(); }
     x.restore(); x.globalAlpha = A;
   }
@@ -179,8 +200,8 @@
     for (const f of [-1, 1]) { x.save(); x.translate(f * 1.25, 1.75); x.rotate(f * lerp(0.22, -0.02, soft)); x.scale(1, blink); x.beginPath(); x.moveTo(-0.8, 0); x.quadraticCurveTo(0, lerp(-0.72, -0.95, soft), 0.8, 0); x.quadraticCurveTo(0, lerp(0.6, 0.85, soft), -0.8, 0); x.fillStyle = b.st === 'aim' && b.anger ? '#ffb02e' : '#ffe27a'; x.fill(); x.clip(); x.fillStyle = '#0a0713'; x.beginPath(); x.ellipse(clamp((b.x - 5) * 0.08, -0.3, 0.3), 0.02 + b.r * 0.02, lerp(0.1, 0.42, b.st === 'sniff' ? Math.max(0.7, soft) : soft), 0.5, 0, 0, TAU); x.fill(); circle(x, -0.16, -0.2, 0.08); x.fillStyle = '#fff'; x.fill(); x.restore(); }
     x.fillStyle = '#6b4a63'; x.beginPath(); x.moveTo(-0.22, 2.45); x.lineTo(0.22, 2.45); x.lineTo(0, 2.68); x.fill(); x.strokeStyle = '#6b4a63'; x.lineWidth = 0.05; x.beginPath(); const m = lerp(-0.1, 0.16, soft); x.moveTo(-0.5, 2.85); x.quadraticCurveTo(-0.25, 2.85 + m, 0, 2.7); x.quadraticCurveTo(0.25, 2.85 + m, 0.5, 2.85); x.stroke(); x.restore();
   }
-  function yulePaw(x, b, time, A) {
-    const lead = Math.max(46, 92 - b.anger * 14), floor = fy(b.r); let y;
+  function yulePaw(x, b, time, A, lead) {
+    const floor = fy(b.r); let y;
     if (b.st === 'aim') y = lerp(-1.2, floor - 4.6, ease(clamp(b.tm / (lead - 8), 0, 1))) + (b.tm > lead - 8 ? (b.tm - lead + 8) / 8 * 3.4 : 0); else if (b.st === 'rest') y = b.tm < 26 ? floor : lerp(floor, -1.2, ease((b.tm - 26) / 28)); else { const k = clamp(b.tm / (b.st === 'huff' ? 54 : 100), 0, 1); y = k < 0.75 ? floor - 1.35 + Math.sin(time * 5) * 0.04 : lerp(floor - 1.35, -1.2, ease((k - 0.75) * 4)); }
     if (b.st === 'aim') { x.globalAlpha = clamp(b.tm / lead, 0, 1) * 0.42; x.fillStyle = A.ink; x.fillRect(b.x - 0.8, 0, 1.6, floor); x.globalAlpha = 1; }
     x.save(); x.translate(b.x, y); x.strokeStyle = 'rgba(219,233,255,.6)'; x.lineWidth = 0.05; x.fillStyle = A.ink; x.beginPath(); x.moveTo(-0.55, -14); x.lineTo(-0.5, -1); x.bezierCurveTo(-1.05, -0.8, -1, 0, -0.62, 0); x.lineTo(0.62, 0); x.bezierCurveTo(1, 0, 1.05, -0.8, 0.5, -1); x.lineTo(0.55, -14); x.fill(); x.stroke(); for (const a of [-0.3, 0, 0.3]) { x.beginPath(); x.moveTo(a, -0.05); x.lineTo(a, -0.32); x.stroke(); }
@@ -213,13 +234,13 @@
       const X = g.c + 0.5, top = 2 * g.r, bot = lerp(fy(g.r), top + 0.28, ease(g.h)); x.save(); x.beginPath(); x.rect(X - 0.4, top, 0.8, bot - top); x.clip(); for (const a of [-0.24, 0, 0.24]) { x.fillStyle = CREAM; x.fillRect(X + a - 0.065, top, 0.13, 1.8); x.fillStyle = '#d92b2b'; for (let k = -1; k < 9; k++) { const b = bot - 1.8 + k * 0.24; x.beginPath(); x.moveTo(X + a - 0.065, b + 0.1); x.lineTo(X + a + 0.065, b); x.lineTo(X + a + 0.065, b + 0.11); x.lineTo(X + a - 0.065, b + 0.21); x.fill(); } } x.restore(); x.fillStyle = LINK[g.id]; x.fillRect(X - 0.36, bot - 0.5 < top ? top : bot - 0.5, 0.72, 0.07); x.fillStyle = A.ink; x.fillRect(X - 0.44, top, 0.88, 0.14); }
     for (const b of w.baubles) if (b.on) bauble(x, b.x, fy(b.r) - 0.24);
     if (O.yarn && !w.yarn) { const [c, r] = O.yarn, y = fy(r) - 0.36 + Math.sin(time * 2.5) * 0.05; x.globalAlpha = 0.35; circle(x, c + 0.5, y, 0.36); x.fillStyle = '#fff'; x.fill(); x.globalAlpha = 1; yarn(x, c + 0.5, y, 0.21, YARN[i]); }
-    for (const g of w.guards) soldier(x, g, time);
+    for (const g of w.guards) soldier(x, g, time, S.windUp(w));
     for (const f of w.fallers) if (!f.dead) f.k === 'bauble' ? bauble(x, f.x, f.y - 0.2) : plank(x, f.x - 0.5, f.y, A, Math.sin(f.y * 3) * 0.04);
     o.cats(x);
-    if (w.boss) yulePaw(x, w.boss, time, A);
+    if (w.boss) yulePaw(x, w.boss, time, A, S.bossLead(w));
   }
   const plank = (x, c, y, A, tilt) => { x.save(); x.translate(c + 0.5, y + 0.1); x.rotate(tilt * 2); x.fillStyle = A.ink; x.fillRect(-0.49, -0.11, 0.98, 0.24); x.fillStyle = '#c98445'; x.fillRect(-0.46, -0.1, 0.92, 0.17); x.fillStyle = '#8a5122'; x.fillRect(-0.46, -0.02, 0.92, 0.03); for (const a of [-0.38, 0.34]) { circle(x, a, -0.05, 0.025); x.fill(); } x.fillStyle = A.ink; x.beginPath(); x.moveTo(0.02, -0.11); x.lineTo(0.09, 0); x.lineTo(0.04, 0.08); x.lineTo(0, 0); x.fill(); x.restore(); };
   const bauble = (x, a, b) => { circle(x, a, b, 0.25); x.fillStyle = CREAM; x.fill(); const g = x.createRadialGradient(a - 0.07, b - 0.08, 0.02, a, b, 0.22); g.addColorStop(0, '#ffd0d0'); g.addColorStop(0.3, '#f0383f'); g.addColorStop(1, '#8f0f22'); circle(x, a, b, 0.21); x.fillStyle = g; x.fill(); x.fillStyle = '#ffc93c'; x.fillRect(a - 0.05, b - 0.28, 0.1, 0.08); };
   const yarn = (x, a, b, r, col) => { circle(x, a, b, r * 1.17); x.fillStyle = CREAM; x.fill(); circle(x, a, b, r); x.fillStyle = col; x.fill(); x.strokeStyle = 'rgba(40,0,20,.35)'; x.lineWidth = r * 0.12; for (const k of [-0.5, 0, 0.5]) { x.beginPath(); x.ellipse(a, b, r * 0.95, r * 0.4, 0.7 + k, 0, Math.PI); x.stroke(); } };
-  root.Art = { load, act, YARN, CREAM, LINK, img, heads, drawCat, Scarf, paintRoom, drawRoom, sky, skyline, fir, dome, ogee, star5, star8, circle, yarn, yuleCat, lerp, clamp, ease, rng };
+  root.Art = { load, act, YARN, CREAM, LINK, img, heads, drawCat, Scarf, paintRoom, drawRoom, sky, skyline, fir, dome, ogee, star5, star8, circle, yarn, yuleCat, tiara, heart, GOLD, SILVER, lerp, clamp, ease, rng };
 })(self);
